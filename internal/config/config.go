@@ -1,4 +1,4 @@
-// Handles parsing configuration
+// Package config handles parsing configuration
 package config
 
 import (

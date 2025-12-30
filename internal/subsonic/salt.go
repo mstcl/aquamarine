@@ -1,6 +1,3 @@
-// Handles hashing
-// Taken from stmps
-// https://github.com/spezifisch/stmps
 package subsonic
 
 import (
@@ -20,6 +17,8 @@ func randSeq(n int) string {
 	return string(b)
 }
 
+// authToken handles salt+hash
+// Taken from stmps https://github.com/spezifisch/stmps, thanks!!
 func authToken(password string) (string, string) {
 	salt := randSeq(8)
 	token := fmt.Sprintf("%x", md5.Sum([]byte(password+salt)))
