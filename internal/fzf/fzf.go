@@ -1,5 +1,5 @@
-// Displays entry selection using fzf
-package tty
+// Package fzf setups fzf options to display entry selection nicely
+package fzf
 
 import (
 	"bytes"
@@ -18,29 +18,29 @@ type Binding struct {
 	Description string
 }
 
-var ArtistBinds []Binding = []Binding{
+var artistBinds []Binding = []Binding{
 	{Key: "enter", Action: "become(echo {1})", Description: "List albums"},
 }
 
-var AlbumBinds []Binding = []Binding{
+var albumBinds []Binding = []Binding{
 	{Key: "ctrl-a", Action: "become(aquamarine queue {1})", Description: "Queue album"},
 	{Key: "ctrl-s", Action: "become(aquamarine scrobble {1})", Description: "Scrobble album"},
 	{Key: "enter", Action: "become(echo {1})", Description: "List tracks"},
 }
 
-var SongBinds []Binding = []Binding{
+var trackBinds []Binding = []Binding{
 	{Key: "ctrl-a", Action: "become(aquamarine queue {9})", Description: "Queue album"},
 	{Key: "ctrl-s", Action: "become(aquamarine scrobble {1})", Description: "Scrobble track"},
 	{Key: "enter", Action: "become(echo {1})", Description: "Queue track"},
 }
 
-var ArtistPreview string = "echo 'ID: {1}\nAlbum count: {3}'"
+var artistPreview string = "echo 'ID: {1}\nAlbum count: {3}'"
 
-var AlbumPreview string = "echo 'ID: {1}\nYear: {3}\nGenre: {4}\nSong count: {5}\nDuration: {6}'"
+var albumPreview string = "echo 'ID: {1}\nYear: {3}\nGenre: {4}\nSong count: {5}\nDuration: {6}'"
 
-var SongPreview string = "echo 'ID: {1}\nTrack: {2}/{4}\nType: {5}\nBit-rate: {6}\nDuration: {7}\nSize: {8}'"
+var trackPreview string = "echo 'ID: {1}\nTrack: {2}/{4}\nType: {5}\nBit-rate: {6}\nDuration: {7}\nSize: {8}'"
 
-func FzfDefaultArgs() []string {
+func defaultArgs() []string {
 	return []string{
 		"--with-nth", "2",
 		"--preview-window", "nohidden:border-sharp:down:30%",
@@ -53,7 +53,7 @@ func FzfDefaultArgs() []string {
 	}
 }
 
-func FzfWrapper(entries string, preview string, binds []Binding, args []string) (string, error) {
+func wrapper(entries string, preview string, binds []Binding, args []string) (string, error) {
 	args = append(
 		args,
 		"--preview", preview,
@@ -95,5 +95,22 @@ func FzfWrapper(entries string, preview string, binds []Binding, args []string) 
 		}
 	}
 
-	return stdout.String(), nil
+	trimmedStdout := strings.TrimSuffix(stdout.String(), "\n")
+
+	return trimmedStdout, nil
+}
+
+func ArtistsView(artists string) (string, error) {
+	return wrapper(artists, artistPreview, artistBinds, defaultArgs())
+}
+
+func AlbumsView(albums string) (string, error) {
+	return wrapper(albums, albumPreview, albumBinds, defaultArgs())
+}
+
+func TracksView(tracks string) (string, error) {
+	args := defaultArgs()
+	args = append(args, "--with-nth", "2,3")
+
+	return wrapper(tracks, trackPreview, trackBinds, args)
 }

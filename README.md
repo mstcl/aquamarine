@@ -4,8 +4,7 @@ A minimal Subsonic CLI utility
 
 ## What it does
 
-- Query a Subsonic library for artists, albums, and tracks.
-- Queue tracks and albums to a detached headless [mpv](https://mpv.io/) instance.
+- Query a Subsonic library for artists, albums, and tracks. Queue tracks and albums to a detached headless [mpv](https://mpv.io/) instance.
 - Scrobble tracks and albums (manually).
 - Allow easy integration with [fzf](https://github.com/junegunn/fzf) (see [Usage](#usage)).
 
@@ -24,10 +23,10 @@ Available fields:
 
 ```json
 {
-  "username": "user",
-  "password": "password",
-  "password_cmd": "echo password",
-  "host": "https://example.org"
+	"username": "user",
+	"password": "password",
+	"password_cmd": "echo password",
+	"host": "https://example.org"
 }
 ```
 
@@ -38,38 +37,21 @@ Available fields:
 
 ## Usage
 
-**Manual listing**:
+Show all subcommands and their flags:
 
-`aquamarine -c <path_to_config> [artists|albums|songs] ls [<empty>|<album ID>|<track ID>]`
+`aquamarine [subcommand] -h`
 
-Flags:
+### Scrobble
 
-```
-Usage of ls:
-  -j	Format output as JSON
-  -q	Don't print to stdout
-  -s	Sync the cache
-```
+`aquamarine scrobble <album/track ID>`
 
-**Scrobble:**
+### Queue
 
-`aquamarine -c <path_to_config> scrobble <album/track ID>`
+`aquamarine  queue <album/track ID>`
 
-**Queue**:
+### Interactive
 
-`aquamarine -c <path_to_config> queue <album/track ID>`
-
-**Fzf**:
-
-`aquamarine -c <path_to_config> interactive`
-
-Flags:
-
-```
-Usage of interactive:
-  -n	Print without ANSI color
-  -s	Sync the cache
-```
+`aquamarine interactive`
 
 This allows you to select an artist and display their albums, the latter you
 can queue with `ctrl-a` and scrobble with `ctrl-s`. Alternative selecting an

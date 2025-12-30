@@ -1,11 +1,4 @@
-// Handles responses and their json structs
 package subsonic
-
-import (
-	"encoding/json"
-	"io"
-	"net/http"
-)
 
 type Song struct {
 	// Album    string `json:"album"`
@@ -134,28 +127,4 @@ type SubsonicResponse struct {
 
 type Response struct {
 	SubsonicResponse SubsonicResponse `json:"subsonic-response"`
-}
-
-// Get and unmarshal http response
-func (c *SubsonicConnection) getResponse(requestUrl string) (*Response, error) {
-	res, err := http.Get(requestUrl)
-	if err != nil {
-		return nil, err
-	}
-
-	if res.Body != nil {
-		defer res.Body.Close()
-	}
-
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	var decodedBody Response
-	if err := json.Unmarshal(body, &decodedBody); err != nil {
-		return nil, err
-	}
-
-	return &decodedBody, nil
 }
