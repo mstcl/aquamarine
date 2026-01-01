@@ -1,8 +1,9 @@
 module github.com/mstcl/aquamarine
 
-go 1.22.2
+go 1.24.0
 
 require (
+	github.com/blang/mpv v0.0.0-20160810175505-d56d7352e068
 	github.com/fatih/color v1.15.0
 	github.com/lmittmann/tint v1.1.2
 	github.com/olekukonko/tablewriter v1.1.2
