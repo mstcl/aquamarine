@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"syscall"
 	"time"
 
 	"github.com/blang/mpv"
@@ -15,6 +14,17 @@ import (
 const socketPath = "/tmp/aquamarine.sock"
 
 var Logger *slog.Logger
+
+func isMPVProcessRunning() bool {
+	cmd := exec.Command("pgrep", "-f", fmt.Sprintf("mpv.*--input-ipc-server=%s", socketPath))
+
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+
+	return len(output) > 0
+}
 
 func createClient(urls []string) error {
 	ipcc := mpv.NewIPCClient(socketPath)
@@ -35,20 +45,17 @@ func createClient(urls []string) error {
 }
 
 func startServer() error {
-	if info, err := os.Stat(socketPath); err == nil {
-		mode := info.Sys().(*syscall.Stat_t).Mode
-
-		if (mode & syscall.S_IFMT) == syscall.S_IFSOCK {
-			if info.Mode()&0o777 == 0o600 {
-				Logger.Debug(
-					"mpv socket already exists with correct permissions",
-					slog.String("path", socketPath),
-				)
-
-				return nil
-			}
-		}
+	// Check if an MPV process is already running with our specific arguments
+	if isMPVProcessRunning() {
+		Logger.Debug(
+			"MPV process already running with our arguments",
+			slog.String("socket", socketPath),
+		)
+		return nil
 	}
+
+	// Remove existing socket file if it exists (might be from a previous run)
+	os.Remove(socketPath)
 
 	app := "mpv"
 
