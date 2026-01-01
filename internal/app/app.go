@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 var (
 	Client            *subsonic.Client
+	Logger            *slog.Logger
 	DefaultConfigPath string
 )
 
@@ -158,6 +160,8 @@ func initClient(_ context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+
+	Logger.Debug("configuration parsed", slog.Any("config", config))
 
 	Client = &subsonic.Client{
 		Username: config.Username,

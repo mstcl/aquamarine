@@ -82,9 +82,7 @@ func queueSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	player.Start(urls)
-
-	return nil
+	return player.Start(urls)
 }
 
 func scrobbleSubCmd(ctx context.Context, cmd *cli.Command) error {
