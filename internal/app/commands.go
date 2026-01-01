@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 
@@ -10,14 +11,18 @@ import (
 	"github.com/urfave/cli/v3"
 )
 
+var (
+	errIDEmpty        = errors.New("id provided is empty")
+	errNoArgsAccepted = errors.New("command does not accept arguments")
+)
+
 func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
-	if err := initClient(ctx, cmd); err != nil {
-		return err
+	if cmd.Args().Len() > 0 {
+		return errNoArgsAccepted
 	}
 
 	opts := &subsonic.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
-		Quiet:       cmd.Bool("quiet"),
 		Color:       false,
 		Interactive: false,
 	}
@@ -30,20 +35,18 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
-	if err := initClient(ctx, cmd); err != nil {
-		return err
-	}
-
 	opts := &subsonic.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
-		Quiet:       cmd.Bool("quiet"),
 		Color:       false,
 		Interactive: false,
 	}
 
-	artistID := cmd.Args().Get(0)
+	id := cmd.StringArg("id")
+	if len(id) == 0 {
+		return errIDEmpty
+	}
 
-	if _, err := Client.GetArtistAlbums(artistID, cmd.Bool("sync"), opts); err != nil {
+	if _, err := Client.GetArtistAlbums(id, cmd.Bool("sync"), opts); err != nil {
 		return err
 	}
 
@@ -51,20 +54,18 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 func tracksSubCmd(ctx context.Context, cmd *cli.Command) error {
-	if err := initClient(ctx, cmd); err != nil {
-		return err
-	}
-
 	opts := &subsonic.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
-		Quiet:       cmd.Bool("quiet"),
 		Color:       false,
 		Interactive: false,
 	}
 
-	albumID := cmd.Args().Get(0)
+	id := cmd.StringArg("id")
+	if len(id) == 0 {
+		return errIDEmpty
+	}
 
-	if _, err := Client.GetAlbumTracks(albumID, cmd.Bool("sync"), opts); err != nil {
+	if _, err := Client.GetAlbumTracks(id, cmd.Bool("sync"), opts); err != nil {
 		return err
 	}
 
@@ -72,11 +73,10 @@ func tracksSubCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 func queueSubCmd(ctx context.Context, cmd *cli.Command) error {
-	if err := initClient(ctx, cmd); err != nil {
-		return err
+	id := cmd.StringArg("id")
+	if len(id) == 0 {
+		return errIDEmpty
 	}
-
-	id := cmd.Args().Get(0)
 
 	urls, err := Client.GetTrackURLs(id)
 	if err != nil {
@@ -85,15 +85,14 @@ func queueSubCmd(ctx context.Context, cmd *cli.Command) error {
 
 	Logger.Debug("track URLs found", slog.Any("urls", urls))
 
-	return player.Start(urls)
+	return player.Queue(urls)
 }
 
 func scrobbleSubCmd(ctx context.Context, cmd *cli.Command) error {
-	if err := initClient(ctx, cmd); err != nil {
-		return err
+	id := cmd.StringArg("id")
+	if len(id) == 0 {
+		return errIDEmpty
 	}
-
-	id := cmd.Args().Get(0)
 
 	ids, err := Client.GetTrackIDs(id)
 	if err != nil {
@@ -116,8 +115,8 @@ func scrobbleSubCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 func interactiveSubCmd(ctx context.Context, cmd *cli.Command) error {
-	if err := initClient(ctx, cmd); err != nil {
-		return err
+	if cmd.Args().Len() > 0 {
+		return errNoArgsAccepted
 	}
 
 	opts := &subsonic.FormatOptions{
@@ -157,7 +156,9 @@ func interactiveSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	player.Start(urls)
+	return player.Queue(urls)
+}
 
-	return nil
+func monitorSubCmd(ctx context.Context, cmd *cli.Command) error {
+	return player.Monitor()
 }

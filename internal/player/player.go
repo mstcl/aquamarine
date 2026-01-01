@@ -2,6 +2,7 @@
 package player
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -15,6 +16,25 @@ const socketPath = "/tmp/aquamarine.sock"
 
 var Logger *slog.Logger
 
+type Player struct {
+	Client *mpv.Client
+}
+
+func (p *Player) SubmitTracksToMPV(urls []string) error {
+	idle, err := p.Client.Idle()
+	if err != nil {
+		return err
+	}
+
+	Logger.Debug("mpv client created", slog.Bool("idle", idle))
+
+	for _, url := range urls {
+		p.Client.Loadfile(url, mpv.LoadFileModeAppendPlay)
+	}
+
+	return nil
+}
+
 func isMPVProcessRunning() bool {
 	cmd := exec.Command("pgrep", "-f", fmt.Sprintf("mpv.*--input-ipc-server=%s", socketPath))
 
@@ -26,35 +46,57 @@ func isMPVProcessRunning() bool {
 	return len(output) > 0
 }
 
-func createClient(urls []string) error {
-	ipcc := mpv.NewIPCClient(socketPath)
-	c := mpv.NewClient(ipcc)
+var errMPVNotRunning = errors.New("mpv process not running, are you playing anything?")
 
-	idle, err := c.Idle()
-	if err != nil {
-		return err
+func Monitor() error {
+	if !isMPVProcessRunning() {
+		return errMPVNotRunning
 	}
 
-	Logger.Debug("mpv client created", slog.Bool("idle", idle))
+	p := newMPVClient()
 
-	for _, url := range urls {
-		c.Loadfile(url, mpv.LoadFileModeAppendPlay)
+	for {
+		if !isMPVProcessRunning() {
+			Logger.Warn("mpv isn't around longer -- goodbye cruel world")
+
+			return nil
+		}
+
+		Logger.Debug("mpv is alive and kicking")
+
+		title, _ := p.Client.GetProperty("media-title")
+		artist, _ := p.Client.GetProperty("metadata/by-key/artist")
+		album, _ := p.Client.GetProperty("metadata/by-key/album")
+		position, _ := p.Client.PercentPosition()
+
+		fmt.Println(title)
+		fmt.Println(artist)
+		fmt.Println(album)
+		fmt.Println(position)
+
+		time.Sleep(5000 * time.Millisecond)
 	}
-
-	return nil
 }
 
-func startServer() error {
-	// Check if an MPV process is already running with our specific arguments
+func newMPVClient() *Player {
+	ipcc := mpv.NewIPCClient(socketPath)
+	client := mpv.NewClient(ipcc)
+
+	return &Player{
+		Client: client,
+	}
+}
+
+func startMPVServer() error {
 	if isMPVProcessRunning() {
 		Logger.Debug(
 			"MPV process already running with our arguments",
 			slog.String("socket", socketPath),
 		)
+
 		return nil
 	}
 
-	// Remove existing socket file if it exists (might be from a previous run)
 	os.Remove(socketPath)
 
 	app := "mpv"
@@ -81,12 +123,19 @@ func startServer() error {
 	return nil
 }
 
-func Start(urls []string) error {
-	if err := startServer(); err != nil {
+func Queue(urls []string) error {
+	if err := startMPVServer(); err != nil {
 		return err
 	}
 
+	// Need this delay for socket to get created if it doesn't exist
 	time.Sleep(500 * time.Millisecond)
 
-	return createClient(urls)
+	p := newMPVClient()
+
+	if err := p.SubmitTracksToMPV(urls); err != nil {
+		return err
+	}
+
+	return nil
 }
