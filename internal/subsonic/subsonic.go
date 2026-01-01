@@ -64,10 +64,6 @@ func cacheThenPrint[T any, F Formatter[T, *FormatOptions]](
 		return "", err
 	}
 
-	if opts.Quiet {
-		return "", nil
-	}
-
 	if opts.DisplayJSON {
 		// sdtout := bufio.NewWriter(os.Stdout)
 		// defer sdtout.Flush()

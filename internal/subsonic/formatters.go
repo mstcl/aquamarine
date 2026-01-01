@@ -16,7 +16,6 @@ type FormatOptions struct {
 	DisplayJSON bool
 	Interactive bool
 	Color       bool
-	Quiet       bool
 }
 
 func FormatTracks(tracks []Song, opts *FormatOptions) (string, error) {
