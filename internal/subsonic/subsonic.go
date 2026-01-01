@@ -5,8 +5,10 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,6 +17,8 @@ import (
 
 	"github.com/mstcl/aquamarine/internal/cache"
 )
+
+var Logger *slog.Logger
 
 type Client struct {
 	Username string
@@ -131,8 +135,17 @@ func getTrackIDsFromCache(
 
 // isAlbum Returns true if a Subsonic id is an album
 func isAlbum(id string) bool {
-	prefix := strings.Split(id, "-")
-	return prefix[0] == "al"
+	return strings.HasPrefix(id, "al")
+}
+
+// isArtist Returns true if a Subsonic id is an artist
+func isArtist(id string) bool {
+	return strings.HasPrefix(id, "ar")
+}
+
+// isTrack Returns true if a Subsonic id is a track
+func isTrack(id string) bool {
+	return strings.HasPrefix(id, "tr")
 }
 
 // Formats and constructs stream url, ignoring directories
@@ -299,8 +312,16 @@ func (c *Client) GetAlbumTracks(
 }
 
 // GetTrackURLs return track URLs given track/album ID
+var errArtistIDNotAccepted = errors.New("command doesn't accept artist IDs")
+
 func (c *Client) GetTrackURLs(id string) ([]string, error) {
-	if !isAlbum(id) {
+	if isArtist(id) {
+		return nil, errArtistIDNotAccepted
+	}
+
+	if isTrack(id) {
+		Logger.Debug("id is already a track", slog.String("id", id))
+
 		return []string{c.constructTrackURL(id)}, nil
 	}
 
