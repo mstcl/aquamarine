@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 
 	"github.com/mstcl/aquamarine/internal/player"
@@ -81,6 +82,8 @@ func queueSubCmd(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
+
+	Logger.Debug("track URLs found", slog.Any("urls", urls))
 
 	return player.Start(urls)
 }
