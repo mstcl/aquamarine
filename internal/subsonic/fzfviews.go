@@ -1,13 +1,10 @@
-// Package fzf setups fzf options to display entry selection nicely
-package fzf
+package subsonic
 
 import (
 	"bytes"
 	"fmt"
 	"os/exec"
 	"strings"
-
-	"github.com/mstcl/aquamarine/internal/ansi"
 )
 
 var topLabel string = "Subsonic music library"
@@ -18,42 +15,44 @@ type Binding struct {
 	Description string
 }
 
-var artistBinds []Binding = []Binding{
-	{Key: "enter", Action: "become(echo {1})", Description: "List albums"},
+var fzfArtistsBinds []Binding = []Binding{
+	{Key: "enter", Action: "accept", Description: "List albums"},
 }
 
-var albumBinds []Binding = []Binding{
+var fzfAlbumsBinds []Binding = []Binding{
 	{Key: "ctrl-a", Action: "become(aquamarine queue {1})", Description: "Queue album"},
 	{Key: "ctrl-s", Action: "become(aquamarine scrobble {1})", Description: "Scrobble album"},
-	{Key: "enter", Action: "become(echo {1})", Description: "List tracks"},
+	{Key: "enter", Action: "accept", Description: "List songs"},
 }
 
-var trackBinds []Binding = []Binding{
+var fzfTracksBinds []Binding = []Binding{
 	{Key: "ctrl-a", Action: "become(aquamarine queue {9})", Description: "Queue album"},
 	{Key: "ctrl-s", Action: "become(aquamarine scrobble {1})", Description: "Scrobble track"},
-	{Key: "enter", Action: "become(echo {1})", Description: "Queue track"},
+	{Key: "enter", Action: "accept", Description: "Queue track"},
 }
 
-var artistPreview string = "echo 'ID: {1}\nAlbum count: {3}'"
+var fzfArtistsPreview string = "echo 'ID: {1}\nAlbum count: {3}'"
 
-var albumPreview string = "echo 'ID: {1}\nYear: {3}\nGenre: {4}\nSong count: {5}\nDuration: {6}'"
+var fzfAlbumsPreview string = "echo 'ID: {1}\nYear: {4}\nGenre: {5}\nSong count: {6}\nDuration: {7}'"
 
-var trackPreview string = "echo 'ID: {1}\nTrack: {2}/{4}\nType: {5}\nBit-rate: {6}\nDuration: {7}\nSize: {8}'"
+var fzfTracksPreview string = "echo 'ID: {1}\nTrack: {2}/{4}\nType: {5}\nBit-rate: {6}\nDuration: {7}\nSize: {8}'"
 
-func defaultArgs() []string {
+func fzfDefaultArgs() []string {
 	return []string{
 		"--with-nth", "2",
+		"--accept-nth", "1",
 		"--preview-window", "nohidden:border-sharp:down:30%",
 		"--height", "100%",
 		"--min-height", "30",
 		"--ansi",
+		"--multi",
 		"--delimiter", "\t",
 		"--border", "top",
 		"--border-label", topLabel,
 	}
 }
 
-func wrapper(entries string, preview string, binds []Binding, args []string) (string, error) {
+func fzfWrapper(entries string, preview string, binds []Binding, args []string) (string, error) {
 	args = append(
 		args,
 		"--preview", preview,
@@ -61,7 +60,7 @@ func wrapper(entries string, preview string, binds []Binding, args []string) (st
 
 	headerStr := ""
 	for _, b := range binds {
-		headerStr = headerStr + ansi.BoldBlue + "<" + b.Key + ">" + ansi.Reset
+		headerStr = headerStr + BoldBlue + "<" + b.Key + ">" + Reset
 		headerStr += " " + b.Description + "\n"
 		if len(b.Action) > 0 {
 			bind := []string{"--bind", b.Key + ":" + b.Action}
@@ -87,6 +86,7 @@ func wrapper(entries string, preview string, binds []Binding, args []string) (st
 	cmd.Stdin = r
 	cmd.Stderr = stderr
 	cmd.Stdout = stdout
+	fmt.Println(stdout.String())
 
 	if err := cmd.Run(); err != nil {
 		exitError, _ := err.(*exec.ExitError)
@@ -100,17 +100,17 @@ func wrapper(entries string, preview string, binds []Binding, args []string) (st
 	return trimmedStdout, nil
 }
 
-func ArtistsView(artists string) (string, error) {
-	return wrapper(artists, artistPreview, artistBinds, defaultArgs())
+func fzfArtistsView(artists string) (string, error) {
+	return fzfWrapper(artists, fzfArtistsPreview, fzfArtistsBinds, fzfDefaultArgs())
 }
 
-func AlbumsView(albums string) (string, error) {
-	return wrapper(albums, albumPreview, albumBinds, defaultArgs())
+func fzfAlbumsView(albums string) (string, error) {
+	return fzfWrapper(albums, fzfAlbumsPreview, fzfAlbumsBinds, fzfDefaultArgs())
 }
 
-func TracksView(tracks string) (string, error) {
-	args := defaultArgs()
+func fzfSongsView(songs string) (string, error) {
+	args := fzfDefaultArgs()
 	args = append(args, "--with-nth", "2,3")
 
-	return wrapper(tracks, trackPreview, trackBinds, args)
+	return fzfWrapper(songs, fzfTracksPreview, fzfTracksBinds, args)
 }

@@ -1,7 +1,7 @@
 export CGO_ENABLED := "0"
 
 # build locally
-build: tidy
+build: tidy sqlc
 	go build -gcflags "-l" -ldflags "-w -s" ./cmd/aquamarine
 
 # run golangci-lint
@@ -11,6 +11,9 @@ lint:
 # run go mod tidy
 tidy:
 	go mod tidy
+
+sqlc:
+	sqlc generate
 
 # install to user path
 install: tidy build

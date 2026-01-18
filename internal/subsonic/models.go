@@ -15,33 +15,19 @@ type Song struct {
 	// Path       string `json:"path"`
 	// IsVideo    bool   `json:"isVideo"`
 
-	// Prefix should be `tr-`
-	ID string `json:"id"`
-
-	// flac/mp3 etc.
-	Suffix string `json:"suffix"`
-
-	// Main song title
-	Title string `json:"title"`
-
-	// Parent album
-	Parent string `json:"parent"`
-
-	// Should be music
-	Type string `json:"type"`
-
-	Track      int `json:"track"`
-	DiscNumber int `json:"discNumber"`
-	BitRate    int `json:"bitRate"`
-
-	// In seconds
-	Duration int `json:"duration"`
-
-	// In bytes
-	Size int `json:"size"`
-
-	// Important to know we can stream this
-	IsDir bool `json:"isDir"`
+	ID         string `json:"id"`     // Prefix should be `tr-`
+	Suffix     string `json:"suffix"` // flac/mp3 etc.
+	Title      string `json:"title"`  // Main song title
+	Parent     string `json:"parent"` // Parent album
+	ParentName string `json:"-"`      // Parent album name
+	ArtistName string `json:"-"`      // Parent artist name
+	Type       string `json:"type"`   // Should be music
+	Track      int    `json:"track"`
+	DiscNumber int    `json:"discNumber"`
+	BitRate    int    `json:"bitRate"`
+	Duration   int    `json:"duration"` // In seconds
+	Size       int    `json:"size"`     // In bytes
+	IsDir      bool   `json:"isDir"`    // Important to know we can stream this
 }
 
 type Album struct {
@@ -53,40 +39,24 @@ type Album struct {
 	// DisplayArtist string `json:"displayArtist"`
 	// Created time.Time `json:"created"`
 
-	// Prefix should be `al-`
-	ID string `json:"id"`
-
-	// Parent artist
-	Parent string `json:"artistId"`
-
-	// UTF-8 name
-	Name string `json:"name"`
-
-	Genre string `json:"genre"`
-
-	Songs []Song `json:"song"`
-
-	Year      int `json:"year"`
-	SongCount int `json:"songCount"`
-
-	// In seconds
-	Duration int `json:"duration"`
+	ID         string `json:"id"`       // Prefix should be `al-`
+	Parent     string `json:"artistId"` // Parent artist
+	ParentName string `json:"-"`
+	Name       string `json:"name"` // UTF-8 name
+	Genre      string `json:"genre"`
+	Songs      []Song `json:"song"`
+	Year       int    `json:"year"`
+	SongCount  int    `json:"songCount"`
+	Duration   int    `json:"duration"` // In seconds
 }
 
 type Artist struct {
 	// CoverArt string `json:"coverArt"`
 
-	// Prefix should be `ar-`
-	ID string `json:"id"`
-
-	// UTF-8 name
-	Name string `json:"name"`
-
-	// Albums
-	Albums []Album `json:"album"`
-
-	// Number of albums
-	AlbumCount int `json:"albumCount"`
+	ID         string  `json:"id"`         // Prefix should be `ar-`
+	Name       string  `json:"name"`       // UTF-8 name
+	Albums     []Album `json:"album"`      // Albums
+	AlbumCount int     `json:"albumCount"` // Number of albums
 }
 
 type Index struct {
@@ -100,29 +70,14 @@ type Artists struct {
 }
 
 type SubsonicResponse struct {
-	// Should returns "ok"
-	Status string `json:"status"`
-
-	// Should return server version
-	Version string `json:"version"`
-
-	// Should return server name, e.g. "gonic"
-	Type string `json:"type"`
-
-	// Should return subsonic API version
-	ServerVersion string `json:"serverVersion"`
-
-	// Relevant for GetArtists()
-	Artists Artists `json:"artists,omitempty"`
-
-	// Relevant for GetArtist()
-	Artist Artist `json:"artist,omitempty"`
-
-	// Relevant for GetAlbum()
-	Album Album `json:"album,omitempty"`
-
-	// Should return true
-	OpenSubsonic bool `json:"openSubsonic"`
+	Status        string  `json:"status"`        // Should return "ok"
+	Version       string  `json:"version"`       // Should return server version
+	Type          string  `json:"type"`          // Should return server name, e.g. "gonic"
+	ServerVersion string  `json:"serverVersion"` // Should return subsonic API version
+	Artists       Artists `json:"artists"`       // Relevant for GetArtists()
+	Artist        Artist  `json:"artist"`        // Relevant for GetArtist()
+	Album         Album   `json:"album"`         // Relevant for GetAlbum()
+	OpenSubsonic  bool    `json:"openSubsonic"`  // Should return true
 }
 
 type Response struct {

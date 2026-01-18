@@ -20,7 +20,7 @@ type Player struct {
 	Client *mpv.Client
 }
 
-func (p *Player) SubmitTracksToMPV(urls []string) error {
+func (p *Player) SubmitSongsToMPV(urls []string) error {
 	idle, err := p.Client.Idle()
 	if err != nil {
 		return err
@@ -48,6 +48,7 @@ func isMPVProcessRunning() bool {
 
 var errMPVNotRunning = errors.New("mpv process not running, are you playing anything?")
 
+// Monitor runs in a loop to track metadata for the aquamarine mpv process
 func Monitor() error {
 	if !isMPVProcessRunning() {
 		return errMPVNotRunning
@@ -133,7 +134,7 @@ func Queue(urls []string) error {
 
 	p := newMPVClient()
 
-	if err := p.SubmitTracksToMPV(urls); err != nil {
+	if err := p.SubmitSongsToMPV(urls); err != nil {
 		return err
 	}
 
