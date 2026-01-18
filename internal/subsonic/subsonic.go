@@ -2,8 +2,6 @@
 package subsonic
 
 import (
-	"bufio"
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,75 +43,13 @@ type Formatter[T any, O *FormatOptions] interface {
 	func(T, O) (string, error)
 }
 
-// cacheThenPrint handles writing web results to cache and outputting results
-func cacheThenPrint[T any, F Formatter[T, *FormatOptions]](
-	cachePath string,
-	data T,
-	fn F,
-	opts *FormatOptions,
-) (string, error) {
-	buf := new(bytes.Buffer)
-	bufEncoder := json.NewEncoder(buf)
-	bufEncoder.SetIndent("", "  ")
-
-	if err := bufEncoder.Encode(data); err != nil {
-		return "", err
-	}
-
-	if err := cache.Cache(buf.Bytes(), cachePath); err != nil {
-		return "", err
-	}
-
-	if opts.DisplayJSON {
-		// sdtout := bufio.NewWriter(os.Stdout)
-		// defer sdtout.Flush()
-		// sdtout.Write(buf.Bytes())
-
-		return "", nil
-	}
-
-	return fn(data, opts)
-}
-
-// printFromCache handles reading from cache and outputting decoded results
-func printFromCache[T any, F Formatter[T, *FormatOptions]](
-	cachePath string,
-	data T,
-	fn F,
-	opts *FormatOptions,
-) (string, error) {
-	file, err := os.Open(cachePath)
-	if err != nil {
-		return "", err
-	}
-
-	defer file.Close()
-
-	if opts.DisplayJSON {
-		buf := new(bytes.Buffer)
-		_, _ = buf.ReadFrom(file)
-
-		sdtout := bufio.NewWriter(os.Stdout)
-		defer sdtout.Flush()
-		sdtout.Write(buf.Bytes())
-
-		return "", nil
-	}
-
-	if err := json.NewDecoder(file).Decode(&data); err != nil {
-		return "", err
-	}
-
-	return fn(data, opts)
-}
-
 // getTrackIDsFromCache
 func getTrackIDsFromCache(
 	id string,
 ) ([]Song, error) {
 	cachePath := cache.GetPath(id)
 
-	tracks := []Song{}
+	songs := []Song{}
 
 	file, err := os.Open(cachePath)
 	if err != nil {
@@ -122,11 +58,11 @@ func getTrackIDsFromCache(
 
 	defer file.Close()
 
-	if err := json.NewDecoder(file).Decode(&tracks); err != nil {
+	if err := json.NewDecoder(file).Decode(&songs); err != nil {
 		return nil, err
 	}
 
-	return tracks, nil
+	return songs, nil
 }
 
 // isAlbum Returns true if a Subsonic id is an album
@@ -182,11 +118,12 @@ func (c *Client) sendGetRequest(requestURL string) (*Response, error) {
 }
 
 // Ping the server
-// func (c *SubsonicConnection) Ping() (*Response, error) {
-// 	query := defaultQuery(c)
-// 	requestUrl := c.Host + "/rest/ping" + "?" + query.Encode()
-// 	return c.getResponse(requestUrl)
-// }
+func (c *Client) Ping() (*Response, error) {
+	query := defaultQuery(c)
+	requestURL := c.Host + "/rest/ping" + "?" + query.Encode()
+
+	return c.sendGetRequest(requestURL)
+}
 
 // Scrobble sends a scrobble submission, where the id is a track id
 // https://www.subsonic.org/pages/api.jsp#scrobble
@@ -199,112 +136,52 @@ func (c *Client) Scrobble(id string) (err error) {
 	return err
 }
 
-// GetLibraryArtists fetches all artists of the index, similar to indexes
-// https://www.subsonic.org/pages/api.jsp#getArtists
-//
-// Always cache, set TTL 1 week. Force refetch with --sync
-func (c *Client) GetLibraryArtists(
-	sync bool, opts *FormatOptions,
-) (string, error) {
-	cachePath := cache.IndexCacheLoc
+func (c *Client) GetLibraryArtists2() ([]Artist, error) {
+	query := defaultQuery(c)
+	requestURL := c.Host + "/rest/getArtists" + "?" + query.Encode()
 
-	shouldSync, err := cache.ShouldSync(cachePath)
+	res, err := c.sendGetRequest(requestURL)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
-	artists := []Artist{}
+	indexes := res.SubsonicResponse.Artists
+	artists := indexes.ExtractArtists()
 
-	if sync || shouldSync {
-		query := defaultQuery(c)
-		requestURL := c.Host + "/rest/getArtists" + "?" + query.Encode()
-
-		res, err := c.sendGetRequest(requestURL)
-		if err != nil {
-			return "", err
-		}
-
-		indexes := res.SubsonicResponse.Artists
-		artists = indexes.ExtractArtists()
-
-		return cacheThenPrint(cachePath, artists, FormatArtists, opts)
-	}
-
-	return printFromCache(cachePath, artists, FormatArtists, opts)
+	return artists, nil
 }
 
-// GetArtistAlbums fetches albums from an artist
-// https://www.subsonic.org/pages/api.jsp#getArtist
-//
-// # The id string should have an `ar-` prefix
-//
-// Always cache, set TTL 1 week. Force refetch with --sync
-func (c *Client) GetArtistAlbums(
+func (c *Client) GetArtistAlbums2(
 	id string,
-	sync bool,
-	opts *FormatOptions,
-) (string, error) {
-	cachePath := cache.GetPath(id)
+) ([]Album, error) {
+	query := defaultQuery(c)
+	query.Set("id", id)
+	requestURL := c.Host + "/rest/getArtist" + "?" + query.Encode()
 
-	shouldSync, err := cache.ShouldSync(cachePath)
+	res, err := c.sendGetRequest(requestURL)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
-	albums := []Album{}
+	albums := res.SubsonicResponse.Artist.Albums
 
-	if sync || shouldSync {
-		query := defaultQuery(c)
-		query.Set("id", id)
-		requestURL := c.Host + "/rest/getArtist" + "?" + query.Encode()
-
-		res, err := c.sendGetRequest(requestURL)
-		if err != nil {
-			return "", err
-		}
-
-		albums := res.SubsonicResponse.Artist.Albums
-
-		return cacheThenPrint(cachePath, albums, FormatAlbums, opts)
-	}
-
-	return printFromCache(cachePath, albums, FormatAlbums, opts)
+	return albums, nil
 }
 
-// GetAlbumTracks fetches tracks from an album
-// https://www.subsonic.org/pages/api.jsp#getAlbum
-//
-// Note that the ID should have an `al-` prefix
-func (c *Client) GetAlbumTracks(
+func (c *Client) GetAlbumSongs2(
 	id string,
-	sync bool,
-	opts *FormatOptions,
-) (string, error) {
-	cachePath := cache.GetPath(id)
+) ([]Song, error) {
+	query := defaultQuery(c)
+	query.Set("id", id)
+	requestURL := c.Host + "/rest/getAlbum" + "?" + query.Encode()
 
-	shouldSync, err := cache.ShouldSync(cachePath)
+	res, err := c.sendGetRequest(requestURL)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
-	tracks := []Song{}
-
-	if sync || shouldSync {
-		query := defaultQuery(c)
-		query.Set("id", id)
-		requestURL := c.Host + "/rest/getAlbum" + "?" + query.Encode()
-
-		res, err := c.sendGetRequest(requestURL)
-		if err != nil {
-			return "", err
-		}
-
-		tracks = res.SubsonicResponse.Album.Songs
-
-		return cacheThenPrint(cachePath, tracks, FormatTracks, opts)
-	}
-
-	return printFromCache(cachePath, tracks, FormatTracks, opts)
+	songs := res.SubsonicResponse.Album.Songs
+	return songs, nil
 }
 
 // GetTrackURLs return track URLs given track/album ID
@@ -321,18 +198,18 @@ func (c *Client) GetTrackURLs(id string) ([]string, error) {
 		return []string{c.constructTrackURL(id)}, nil
 	}
 
-	if _, err := c.GetAlbumTracks(id, false, &FormatOptions{Color: true}); err != nil {
-		return nil, fmt.Errorf("GetTrackURLs: %w", err)
-	}
+	// if _, err := c.GetAlbumSongs(id, false, &FormatOptions{Color: true}); err != nil {
+	// 	return nil, fmt.Errorf("GetTrackURLs: %w", err)
+	// }
 
-	tracks, err := getTrackIDsFromCache(id)
+	songs, err := getTrackIDsFromCache(id)
 	if err != nil {
 		return nil, fmt.Errorf("GetTrackURLs: %w", err)
 	}
 
 	trackURLs := []string{}
 
-	for _, t := range tracks {
+	for _, t := range songs {
 		trackURLs = append(trackURLs, c.constructTrackURL(t.ID))
 	}
 
@@ -347,17 +224,17 @@ func (c *Client) GetTrackIDs(id string) ([]string, error) {
 	}
 
 	// Fetch and cache if not done so
-	if _, err := c.GetAlbumTracks(id, false, &FormatOptions{}); err != nil {
-		return nil, err
-	}
+	// if _, err := c.GetAlbumSongs(id, false, &FormatOptions{}); err != nil {
+	// 	return nil, err
+	// }
 
-	tracks, err := getTrackIDsFromCache(id)
+	songs, err := getTrackIDsFromCache(id)
 	if err != nil {
 		return nil, fmt.Errorf("GetTrackURLs: %w", err)
 	}
 
 	trackIDs := []string{}
-	for _, t := range tracks {
+	for _, t := range songs {
 		trackIDs = append(trackIDs, t.ID)
 	}
 

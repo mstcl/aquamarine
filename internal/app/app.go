@@ -32,23 +32,12 @@ func init() {
 	DefaultConfigPath = getDefaultConfigPath()
 }
 
-func SyncFlag() *cli.BoolFlag {
+func ForceSyncFlag() *cli.BoolFlag {
 	return &cli.BoolFlag{
-		Name:     "sync",
-		Usage:    "sync the cache",
-		Aliases:  []string{"s"},
-		Category: "general",
-		Value:    false,
-	}
-}
-
-func JSONFlag() *cli.BoolFlag {
-	return &cli.BoolFlag{
-		Name:     "json",
-		Usage:    "print as JSON (default prints an ASCII table)",
-		Aliases:  []string{"j"},
-		Category: "output",
-		Value:    false,
+		Name:    "force",
+		Usage:   "force sync the cache",
+		Aliases: []string{"f"},
+		Value:   false,
 	}
 }
 
@@ -64,11 +53,10 @@ func ColorFlag() *cli.BoolFlag {
 
 func ConfigFlag() *cli.StringFlag {
 	return &cli.StringFlag{
-		Name:     "config",
-		Usage:    "path to config file",
-		Aliases:  []string{"c"},
-		Category: "general",
-		Value:    DefaultConfigPath,
+		Name:    "config",
+		Usage:   "path to config file",
+		Aliases: []string{"c"},
+		Value:   DefaultConfigPath,
 	}
 }
 
@@ -79,109 +67,111 @@ func Start() error {
 		Flags: []cli.Flag{
 			ConfigFlag(),
 		},
-		DefaultCommand: "interactive",
+		// DefaultCommand: "interactive",
 		Commands: []*cli.Command{
 			{
-				Name:    "interactive",
-				Usage:   "interactive mode with fzf (requires fzf executable on PATH)",
-				Aliases: []string{"i"},
+				Name:    "list",
+				Aliases: []string{"ls"},
+				Before:  initClientBeforeHook,
+
+				Commands: []*cli.Command{
+					{
+						Name:  "artists",
+						Usage: "list all artists in the library",
+
+						Before: initClientBeforeHook,
+						Action: artistsSubCmd,
+					},
+					{
+						Name:  "albums",
+						Usage: "list all albums for an artist ID",
+
+						ArgsUsage: "<artist id>",
+						Arguments: []cli.Argument{
+							&cli.StringArg{Name: "id"},
+						},
+
+						Before: initClientBeforeHook,
+						Action: albumsSubCmd,
+					},
+					{
+						Name:  "songs",
+						Usage: "list all songs for an album ID",
+
+						ArgsUsage: "<album id>",
+						Arguments: []cli.Argument{
+							&cli.StringArg{Name: "id"},
+						},
+
+						Before: initClientBeforeHook,
+						Action: songsSubCmd,
+					},
+				},
+			},
+			{
+				Name: "sync",
 
 				Before: initClientBeforeHook,
-				Action: interactiveSubCmd,
+				Action: syncSubCmd,
 
 				UseShortOptionHandling: true,
 				Flags: []cli.Flag{
-					ColorFlag(),
-					SyncFlag(),
+					ForceSyncFlag(),
 				},
 			},
 			{
-				Name:     "artists",
-				Usage:    "list all artists in the library",
-				Aliases:  []string{"a"},
-				Category: "list",
+				Name:    "ping",
+				Usage:   "print server info (used to test connection)",
+				Aliases: []string{"p"},
 
 				Before: initClientBeforeHook,
-				Action: artistsSubCmd,
-
-				Flags: []cli.Flag{
-					SyncFlag(),
-					JSONFlag(),
-				},
-				UseShortOptionHandling: true,
+				Action: pingSubCmd,
 			},
-			{
-				Name:     "albums",
-				Usage:    "list all albums for an artist ID",
-				Aliases:  []string{"r"},
-				Category: "list",
-
-				ArgsUsage: "<artist id>",
-				Arguments: []cli.Argument{
-					&cli.StringArg{Name: "id"},
-				},
-
-				Before: initClientBeforeHook,
-				Action: albumsSubCmd,
-
-				Flags: []cli.Flag{
-					SyncFlag(),
-					JSONFlag(),
-				},
-				UseShortOptionHandling: true,
-			},
-			{
-				Name:     "tracks",
-				Usage:    "list all tracks for an album ID",
-				Aliases:  []string{"t"},
-				Category: "list",
-
-				ArgsUsage: "<album id>",
-				Arguments: []cli.Argument{
-					&cli.StringArg{Name: "id"},
-				},
-
-				Before: initClientBeforeHook,
-				Action: tracksSubCmd,
-
-				Flags: []cli.Flag{
-					SyncFlag(),
-					JSONFlag(),
-				},
-				UseShortOptionHandling: true,
-			},
-			{
-				Name:    "queue",
-				Usage:   "queue album or track ID", // TODO: add artist queue
-				Aliases: []string{"q"},
-
-				ArgsUsage: "<album/track id>",
-				Arguments: []cli.Argument{
-					&cli.StringArg{Name: "id"},
-				},
-
-				Before: initClientBeforeHook,
-				Action: queueSubCmd,
-			},
-			{
-				Name:      "scrobble",
-				Aliases:   []string{"s"},
-				ArgsUsage: "<album/track id>",
-				Arguments: []cli.Argument{
-					&cli.StringArg{Name: "id"},
-				},
-				Usage:  "scrobble album or track ID", // TODO: add artist scrobble
-				Before: initClientBeforeHook,
-				Action: scrobbleSubCmd,
-			},
-			{
-				Name:    "monitor",
-				Usage:   "Run monitor daemon to scrobble automatically",
-				Aliases: []string{"s"},
-
-				Before: initClientBeforeHook,
-				Action: monitorSubCmd,
-			},
+			// {
+			// 	Name:    "interactive",
+			// 	Usage:   "interactive mode with fzf (requires fzf executable on PATH)",
+			// 	Aliases: []string{"i"},
+			//
+			// 	Before: initClientBeforeHook,
+			// 	Action: interactiveSubCmd,
+			//
+			// 	UseShortOptionHandling: true,
+			// 	Flags: []cli.Flag{
+			// 		ColorFlag(),
+			// 	},
+			// },
+			// {
+			// 	Name:    "queue",
+			// 	Usage:   "queue album or track ID", // TODO: add artist queue
+			// 	Aliases: []string{"q"},
+			//
+			// 	ArgsUsage: "<album/track id>",
+			// 	Arguments: []cli.Argument{
+			// 		&cli.StringArg{Name: "id"},
+			// 	},
+			//
+			// 	Before: initClientBeforeHook,
+			// 	Action: queueSubCmd,
+			// },
+			// {
+			// 	Name:      "scrobble",
+			// 	Aliases:   []string{"s"},
+			// 	ArgsUsage: "<album/track id>",
+			// 	Arguments: []cli.Argument{
+			// 		&cli.StringArg{Name: "id"},
+			// 	},
+			// 	Usage:  "scrobble album or track ID", // TODO: add artist scrobble
+			// 	Before: initClientBeforeHook,
+			// 	Action: scrobbleSubCmd,
+			// },
+			// 	{
+			// 		Name:    "monitor",
+			// 		Usage:   "Run monitor daemon to scrobble automatically",
+			// 		Aliases: []string{"s"},
+			//
+			// 		Before: initClientBeforeHook,
+			// 		Action: monitorSubCmd,
+			// 	},
 		},
 	}
 
