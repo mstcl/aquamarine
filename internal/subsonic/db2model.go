@@ -21,33 +21,38 @@ func nullBool(b bool) sql.NullBool {
 	return sql.NullBool{Bool: b, Valid: true}
 }
 
+// -- Global Metadata --
+
+// IncrementSyncID increments sync ID by one and returns the value
+func (c *CacheWriter) IncrementSyncID() (int64, error) {
+	ctx := context.Background()
+
+	syncID, err := c.Queries.IncrementSyncID(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to increment sync id: %w", err)
+	}
+
+	if !syncID.Valid {
+		return 0, nil
+	}
+
+	return syncID.Int64, nil
+}
+
 // -- Artists --
 
 // UpsertArtist stores an artist in the index
-func (c *CacheWriter) UpsertArtist(artist Artist) error {
+func (c *CacheWriter) UpsertArtist(artist Artist, syncID int64) error {
 	ctx := context.Background()
 
-	dbArtist := db.Artist{
+	err := c.Queries.UpsertArtist(ctx, db.UpsertArtistParams{
 		ID:         artist.ID,
 		Name:       artist.Name,
+		SyncID:     nullInt64(syncID),
 		AlbumCount: int64(artist.AlbumCount),
-	}
-
-	err := c.Queries.UpsertArtist(ctx, db.UpsertArtistParams{
-		ID:         dbArtist.ID,
-		Name:       dbArtist.Name,
-		AlbumCount: dbArtist.AlbumCount,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to upsert artist: %w", err)
-	}
-
-	if err := c.Queries.UpsertCacheMetadata(ctx, db.UpsertCacheMetadataParams{
-		ID:         dbArtist.ID,
-		Type:       "artist",
-		TtlSeconds: int64(cacheCutoff.Seconds()),
-	}); err != nil {
-		return fmt.Errorf("failed to update cache metadata: %w", err)
 	}
 
 	return nil
@@ -56,14 +61,6 @@ func (c *CacheWriter) UpsertArtist(artist Artist) error {
 // GetArtist retrieves an artist from the index with all its albums
 func (c *CacheReader) GetArtist(id string) (Artist, error) {
 	ctx := context.Background()
-
-	expired, err := c.Queries.IsCacheExpired(ctx, id)
-	if err != nil {
-		return Artist{}, err
-	}
-	if expired {
-		return Artist{}, fmt.Errorf("cache expired for artist %s", id)
-	}
 
 	dbArtist, err := c.Queries.GetArtist(ctx, id)
 	if err != nil {
@@ -133,11 +130,77 @@ func albumFromDB(dbAlbum db.GetAlbumRow) Album {
 	}
 }
 
+func albumFromGetAlbumsRow(dbAlbum db.GetAlbumsRow) Album {
+	year := 0
+	if dbAlbum.Year.Valid {
+		year = int(dbAlbum.Year.Int64)
+	}
+
+	songCount := 0
+	if dbAlbum.SongCount.Valid {
+		songCount = int(dbAlbum.SongCount.Int64)
+	}
+
+	duration := 0
+	if dbAlbum.Duration.Valid {
+		duration = int(dbAlbum.Duration.Int64)
+	}
+
+	genre := ""
+	if dbAlbum.Genre.Valid {
+		genre = dbAlbum.Genre.String
+	}
+
+	return Album{
+		ID:         dbAlbum.ID,
+		Parent:     dbAlbum.Parent,
+		ParentName: dbAlbum.ParentName,
+		Name:       dbAlbum.Name,
+		Genre:      genre,
+		Year:       year,
+		SongCount:  songCount,
+		Duration:   duration,
+	}
+}
+
+func albumFromGetAlbumsByArtistRow(dbAlbum db.GetAlbumsByArtistRow) Album {
+	year := 0
+	if dbAlbum.Year.Valid {
+		year = int(dbAlbum.Year.Int64)
+	}
+
+	songCount := 0
+	if dbAlbum.SongCount.Valid {
+		songCount = int(dbAlbum.SongCount.Int64)
+	}
+
+	duration := 0
+	if dbAlbum.Duration.Valid {
+		duration = int(dbAlbum.Duration.Int64)
+	}
+
+	genre := ""
+	if dbAlbum.Genre.Valid {
+		genre = dbAlbum.Genre.String
+	}
+
+	return Album{
+		ID:         dbAlbum.ID,
+		Parent:     dbAlbum.Parent,
+		ParentName: dbAlbum.ParentName,
+		Name:       dbAlbum.Name,
+		Genre:      genre,
+		Year:       year,
+		SongCount:  songCount,
+		Duration:   duration,
+	}
+}
+
 // UpsertAlbum stores an album in the index
-func (c *CacheWriter) UpsertAlbum(album Album) error {
+func (c *CacheWriter) UpsertAlbum(album Album, syncID int64) error {
 	ctx := context.Background()
 
-	dbAlbum := db.Album{
+	err := c.Queries.UpsertAlbum(ctx, db.UpsertAlbumParams{
 		ID:        album.ID,
 		Parent:    album.Parent, // Parent is the artist ID
 		Name:      album.Name,
@@ -145,27 +208,10 @@ func (c *CacheWriter) UpsertAlbum(album Album) error {
 		Year:      nullInt64(int64(album.Year)),
 		SongCount: nullInt64(int64(album.SongCount)),
 		Duration:  nullInt64(int64(album.Duration)),
-	}
-
-	err := c.Queries.UpsertAlbum(ctx, db.UpsertAlbumParams{
-		ID:        dbAlbum.ID,
-		Parent:    dbAlbum.Parent,
-		Name:      dbAlbum.Name,
-		Genre:     dbAlbum.Genre,
-		Year:      dbAlbum.Year,
-		SongCount: dbAlbum.SongCount,
-		Duration:  dbAlbum.Duration,
+		SyncID:    nullInt64(syncID),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to update album: %w", err)
-	}
-
-	if err := c.Queries.UpsertCacheMetadata(ctx, db.UpsertCacheMetadataParams{
-		ID:         dbAlbum.ID,
-		Type:       "album",
-		TtlSeconds: int64(cacheCutoff.Seconds()),
-	}); err != nil {
-		return fmt.Errorf("failed to update cache metadata: %w", err)
 	}
 
 	return nil
@@ -193,8 +239,8 @@ func (c *CacheReader) GetAlbums() ([]Album, error) {
 	}
 
 	albums := make([]Album, len(dbAlbums))
-	for idx, a := range dbAlbums {
-		albums[idx] = albumFromDB(db.GetAlbumRow(a))
+	for i, dbAlbum := range dbAlbums {
+		albums[i] = albumFromGetAlbumsRow(dbAlbum)
 	}
 
 	return albums, nil
@@ -211,7 +257,7 @@ func (c *CacheReader) GetAlbumsByArtist(id string) ([]Album, error) {
 
 	albums := make([]Album, len(dbAlbums))
 	for idx, a := range dbAlbums {
-		albums[idx] = albumFromDB(db.GetAlbumRow(a))
+		albums[idx] = albumFromGetAlbumsByArtistRow(a)
 	}
 
 	return albums, nil
@@ -277,11 +323,128 @@ func songFromDB(dbSong db.GetSongRow) Song {
 	}
 }
 
+func songFromGetSongsRow(dbSong db.GetSongsRow) Song {
+	track := 0
+	if dbSong.Track.Valid {
+		track = int(dbSong.Track.Int64)
+	}
+
+	discNumber := 0
+	if dbSong.DiscNumber.Valid {
+		discNumber = int(dbSong.DiscNumber.Int64)
+	}
+
+	bitRate := 0
+	if dbSong.BitRate.Valid {
+		bitRate = int(dbSong.BitRate.Int64)
+	}
+
+	duration := 0
+	if dbSong.Duration.Valid {
+		duration = int(dbSong.Duration.Int64)
+	}
+
+	size := 0
+	if dbSong.Size.Valid {
+		size = int(dbSong.Size.Int64)
+	}
+
+	isDir := false
+	if dbSong.IsDir.Valid {
+		isDir = dbSong.IsDir.Bool
+	}
+
+	suffix := ""
+	if dbSong.Suffix.Valid {
+		suffix = dbSong.Suffix.String
+	}
+
+	songType := "music"
+	if dbSong.Type.Valid {
+		songType = dbSong.Type.String
+	}
+
+	return Song{
+		ID:         dbSong.ID,
+		Parent:     dbSong.Parent,
+		ParentName: dbSong.ParentName,
+		ArtistName: dbSong.ArtistName,
+		Suffix:     suffix,
+		Title:      dbSong.Title,
+		Type:       songType,
+		Track:      track,
+		DiscNumber: discNumber,
+		BitRate:    bitRate,
+		Duration:   duration,
+		Size:       size,
+		IsDir:      isDir,
+	}
+}
+
+func songFromGetSongsByAlbumRow(dbSong db.GetSongsByAlbumRow) Song {
+	track := 0
+	if dbSong.Track.Valid {
+		track = int(dbSong.Track.Int64)
+	}
+
+	discNumber := 0
+	if dbSong.DiscNumber.Valid {
+		discNumber = int(dbSong.DiscNumber.Int64)
+	}
+
+	bitRate := 0
+	if dbSong.BitRate.Valid {
+		bitRate = int(dbSong.BitRate.Int64)
+	}
+
+	duration := 0
+	if dbSong.Duration.Valid {
+		duration = int(dbSong.Duration.Int64)
+	}
+
+	size := 0
+	if dbSong.Size.Valid {
+		size = int(dbSong.Size.Int64)
+	}
+
+	isDir := false
+	if dbSong.IsDir.Valid {
+		isDir = dbSong.IsDir.Bool
+	}
+
+	suffix := ""
+	if dbSong.Suffix.Valid {
+		suffix = dbSong.Suffix.String
+	}
+
+	songType := "music"
+	if dbSong.Type.Valid {
+		songType = dbSong.Type.String
+	}
+
+	return Song{
+		ID:         dbSong.ID,
+		Parent:     dbSong.Parent,
+		ParentName: dbSong.ParentName,
+		ArtistName: dbSong.ArtistName,
+		Suffix:     suffix,
+		Title:      dbSong.Title,
+		Type:       songType,
+		Track:      track,
+		DiscNumber: discNumber,
+		BitRate:    bitRate,
+		Duration:   duration,
+		Size:       size,
+		IsDir:      isDir,
+	}
+}
+
 // UpsertSong stores a song in the index
-func (c *CacheWriter) UpsertSong(song Song) error {
+func (c *CacheWriter) UpsertSong(song Song, syncID int64) error {
 	ctx := context.Background()
 
-	dbSong := db.Song{
+	// First try to create, if fails due to constraint, update instead
+	err := c.Queries.UpsertSong(ctx, db.UpsertSongParams{
 		ID:         song.ID,
 		Parent:     song.Parent,
 		Suffix:     nullString(song.Suffix),
@@ -293,32 +456,10 @@ func (c *CacheWriter) UpsertSong(song Song) error {
 		Duration:   nullInt64(int64(song.Duration)),
 		Size:       nullInt64(int64(song.Size)),
 		IsDir:      nullBool(song.IsDir),
-	}
-
-	// First try to create, if fails due to constraint, update instead
-	err := c.Queries.UpsertSong(ctx, db.UpsertSongParams{
-		ID:         dbSong.ID,
-		Parent:     dbSong.Parent,
-		Suffix:     dbSong.Suffix,
-		Title:      dbSong.Title,
-		Type:       dbSong.Type,
-		Track:      dbSong.Track,
-		DiscNumber: dbSong.DiscNumber,
-		BitRate:    dbSong.BitRate,
-		Duration:   dbSong.Duration,
-		Size:       dbSong.Size,
-		IsDir:      dbSong.IsDir,
+		SyncID:     nullInt64(syncID),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to update song: %w", err)
-	}
-
-	if err := c.Queries.UpsertCacheMetadata(ctx, db.UpsertCacheMetadataParams{
-		ID:         dbSong.ID,
-		Type:       "song",
-		TtlSeconds: int64(cacheCutoff.Seconds()),
-	}); err != nil {
-		return fmt.Errorf("failed to update cache metadata: %w", err)
 	}
 
 	return nil
@@ -347,7 +488,7 @@ func (c *CacheReader) GetSongs() ([]Song, error) {
 
 	songs := make([]Song, len(dbSongs))
 	for idx, a := range dbSongs {
-		songs[idx] = songFromDB(db.GetSongRow(a))
+		songs[idx] = songFromGetSongsRow(a)
 	}
 
 	return songs, nil
@@ -363,8 +504,26 @@ func (c *CacheReader) GetSongsByAlbum(id string) ([]Song, error) {
 
 	songs := make([]Song, len(dbSongs))
 	for idx, a := range dbSongs {
-		songs[idx] = songFromDB(db.GetSongRow(a))
+		songs[idx] = songFromGetSongsByAlbumRow(a)
 	}
 
 	return songs, nil
+}
+
+func (c *CacheWriter) PruneCache(syncID int64) error {
+	ctx := context.Background()
+
+	if err := c.Queries.PruneSongs(ctx, nullInt64(syncID)); err != nil {
+		return fmt.Errorf("failed to prune songs %w", err)
+	}
+
+	if err := c.Queries.PruneAlbums(ctx, nullInt64(syncID)); err != nil {
+		return fmt.Errorf("failed to prune albums %w", err)
+	}
+
+	if err := c.Queries.PruneArtists(ctx, nullInt64(syncID)); err != nil {
+		return fmt.Errorf("failed to prune artists %w", err)
+	}
+
+	return nil
 }

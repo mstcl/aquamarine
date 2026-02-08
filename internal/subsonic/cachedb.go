@@ -128,22 +128,6 @@ func NewCacheReader() (*CacheReader, error) {
 	}, nil
 }
 
-// ShouldSync returns true if cached data needs syncing based on TTL
-func (c *CacheReader) ShouldSync(id string) (bool, error) {
-	ctx := context.Background()
-
-	expired, err := c.Queries.IsCacheExpired(ctx, id)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			// If no entry exists, it means we need to sync
-			return true, nil
-		}
-		return true, err
-	}
-
-	return expired, nil
-}
-
 // Close runs optimize then closes the database connection
 func (c *CacheReader) Close() error {
 	if _, err := c.Conn.Exec(`pragma optimize;`); err != nil {

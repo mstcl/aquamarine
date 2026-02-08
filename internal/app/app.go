@@ -32,15 +32,6 @@ func init() {
 	DefaultConfigPath = getDefaultConfigPath()
 }
 
-func ForceSyncFlag() *cli.BoolFlag {
-	return &cli.BoolFlag{
-		Name:    "force",
-		Usage:   "force sync the cache",
-		Aliases: []string{"f"},
-		Value:   false,
-	}
-}
-
 func ColorFlag() *cli.BoolFlag {
 	return &cli.BoolFlag{
 		Name:     "color",
@@ -72,35 +63,39 @@ func Start() error {
 			{
 				Name:    "list",
 				Aliases: []string{"ls"},
-				Before:  initClientBeforeHook,
 
 				Commands: []*cli.Command{
 					{
-						Name:  "artists",
-						Usage: "list all artists in the library",
+						Name:      "artists",
+						Usage:     "list all artists in the library",
+						ArgsUsage: "[search query]",
+
+						Arguments: []cli.Argument{
+							&cli.StringArg{Name: "query"},
+						},
 
 						Before: initClientBeforeHook,
 						Action: artistsSubCmd,
 					},
 					{
-						Name:  "albums",
-						Usage: "list all albums for an artist ID",
+						Name:      "albums",
+						Usage:     "list all albums or search albums by name",
+						ArgsUsage: "[ar-<artist id> | search query]",
 
-						ArgsUsage: "<artist id>",
 						Arguments: []cli.Argument{
-							&cli.StringArg{Name: "id"},
+							&cli.StringArg{Name: "query"},
 						},
 
 						Before: initClientBeforeHook,
 						Action: albumsSubCmd,
 					},
 					{
-						Name:  "songs",
-						Usage: "list all songs for an album ID",
+						Name:      "songs",
+						Usage:     "list all songs or search songs by title",
+						ArgsUsage: "[al-<album id> | search query]",
 
-						ArgsUsage: "<album id>",
 						Arguments: []cli.Argument{
-							&cli.StringArg{Name: "id"},
+							&cli.StringArg{Name: "query"},
 						},
 
 						Before: initClientBeforeHook,
@@ -115,9 +110,6 @@ func Start() error {
 				Action: syncSubCmd,
 
 				UseShortOptionHandling: true,
-				Flags: []cli.Flag{
-					ForceSyncFlag(),
-				},
 			},
 			{
 				Name:    "ping",

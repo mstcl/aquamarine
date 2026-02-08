@@ -11,6 +11,3 @@ sql:
         sql_package: "database/sql"
         emit_interface: true
         emit_exact_table_names: false
-        overrides:
-          - column: "cache_metadata.is_expired"
-            go_type: "bool"

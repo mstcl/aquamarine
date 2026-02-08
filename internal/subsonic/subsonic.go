@@ -136,7 +136,7 @@ func (c *Client) Scrobble(id string) (err error) {
 	return err
 }
 
-func (c *Client) GetLibraryArtists2() ([]Artist, error) {
+func (c *Client) GetLibraryArtists() ([]Artist, error) {
 	query := defaultQuery(c)
 	requestURL := c.Host + "/rest/getArtists" + "?" + query.Encode()
 
@@ -151,7 +151,7 @@ func (c *Client) GetLibraryArtists2() ([]Artist, error) {
 	return artists, nil
 }
 
-func (c *Client) GetArtistAlbums2(
+func (c *Client) GetArtistAlbums(
 	id string,
 ) ([]Album, error) {
 	query := defaultQuery(c)
@@ -168,7 +168,7 @@ func (c *Client) GetArtistAlbums2(
 	return albums, nil
 }
 
-func (c *Client) GetAlbumSongs2(
+func (c *Client) GetAlbumSongs(
 	id string,
 ) ([]Song, error) {
 	query := defaultQuery(c)

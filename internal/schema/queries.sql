@@ -1,3 +1,9 @@
+-- name: IncrementSyncID :one
+update global_metadata
+set value = value + 1
+where key = 'current_sync_id'
+returning value;
+
 -- name: GetArtist :one
 select id, name, album_count, created_at, updated_at
 from artists
@@ -10,10 +16,11 @@ from artists
 ;
 
 -- name: UpsertArtist :exec
-insert into artists(id, name, album_count, created_at, updated_at)
-values (?, ?, ?, current_timestamp, current_timestamp)
+insert into artists(id, name, album_count, created_at, updated_at, sync_id)
+values (?, ?, ?, current_timestamp, current_timestamp, ?)
 on conflict(id) do update
 set name = excluded.name,
+	sync_id = excluded.sync_id,
     album_count = excluded.album_count,
     updated_at = current_timestamp
 ;
@@ -42,10 +49,11 @@ order by al.name
 ;
 
 -- name: UpsertAlbum :exec
-insert into albums (id, name, genre, year, song_count, duration, parent, created_at, updated_at)
-values (?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp)
+insert into albums (id, name, genre, year, song_count, duration, parent, created_at, updated_at, sync_id)
+values (?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp, ?)
 on conflict(id) do update
 set name = excluded.name,
+	sync_id = excluded.sync_id,
     genre = excluded.genre,
     year = excluded.year,
     song_count = excluded.song_count,
@@ -83,10 +91,11 @@ order by s.title
 ;
 
 -- name: UpsertSong :exec
-insert into songs (id, suffix, title, parent, type, track, disc_number, bit_rate, duration, size, is_dir, created_at, updated_at)
-values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp)
+insert into songs (id, suffix, title, parent, type, track, disc_number, bit_rate, duration, size, is_dir, created_at, updated_at, sync_id)
+values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp, ?)
 on conflict(id) do update
 set suffix = excluded.suffix,
+	sync_id = excluded.sync_id,
     title = excluded.title,
     parent = excluded.parent,
     type = excluded.type,
@@ -97,34 +106,6 @@ set suffix = excluded.suffix,
     size = excluded.size,
     is_dir = excluded.is_dir,
     updated_at  = current_timestamp
-;
-
--- name: GetCacheMetadata :one
-select id, type, ttl_seconds, last_updated, created_at
-from cache_metadata
-where id = ?
-;
-
--- name: UpsertCacheMetadata :exec
-insert into cache_metadata (id, type, ttl_seconds, last_updated, created_at)
-values (?, ?, ?, current_timestamp, current_timestamp)
-on conflict(id) do update set
-    type = excluded.type,
-    ttl_seconds = excluded.ttl_seconds,
-    last_updated = current_timestamp
-;
-
--- name: DeleteCacheMetadata :exec
-delete from cache_metadata where id = ?
-;
-
--- name: IsCacheExpired :one
-select case
-    when (julianday('now') - julianday(last_updated)) * 24 * 60 * 60 > ttl_seconds then cast(1 as bool)
-    else cast(0 as bool)
-end as is_expired
-from cache_metadata
-where id = ?
 ;
 
 -- name: GetSongsByArtist :many
@@ -148,47 +129,11 @@ join albums al on s.parent = al.id
 where al.id = ?
 ;
 
--- name: SearchArtists :many
-select id, name, album_count, created_at, updated_at
-from artists
-where name like '%' || @search || '%'
-order by
-    case 
-        when name = @search then 1
-        when name like @search || '%' then 2
-        when name like '%' || @search then 3
-        else 4
-    end,
-    name
-;
+-- name: PruneArtists :exec
+delete from artists where sync_id < ?;
 
--- name: SearchAlbums :many
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
-from albums al
-join artists ar on al.parent = ar.id
-where al.name like '%' || @search || '%'
-order by
-    case 
-        when al.name = @search then 1
-        when al.name like @search || '%' then 2
-        when al.name like '%' || @search then 3
-        else 4
-    end,
-    al.name
-;
+-- name: PruneAlbums :exec
+delete from albums where sync_id < ?;
 
--- name: SearchSongs :many
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where s.title like '%' || @search || '%'
-order by
-    case 
-        when s.title = @search then 1
-        when s.title like @search || '%' then 2
-        when s.title like '%' || @search then 3
-        else 4
-    end,
-    s.title
-;
+-- name: PruneSongs :exec
+delete from songs where sync_id < ?;
