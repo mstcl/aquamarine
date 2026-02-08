@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/mstcl/aquamarine/internal/subsonic"
@@ -16,11 +17,19 @@ var (
 	errEmptyLibrary   = errors.New("library is empty")
 )
 
-func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
-	if cmd.Args().Len() > 0 {
-		return errNoArgsAccepted
-	}
+func isArtistID(s string) bool {
+	return len(s) > 3 && s[:3] == "ar-"
+}
 
+func isAlbumID(s string) bool {
+	return len(s) > 3 && s[:3] == "al-"
+}
+
+func isSongID(s string) bool {
+	return len(s) > 3 && s[:3] == "tr-"
+}
+
+func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	c, err := subsonic.NewCacheReader()
 	if err != nil {
 		return err
@@ -33,7 +42,16 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		Interactive: false,
 	}
 
-	artists, err := c.GetArtists()
+	query := cmd.StringArg("query")
+	var artists []subsonic.Artist
+
+	if len(query) != 0 {
+		Logger.Debug("searching for artist", slog.String("query", query))
+		// artists, err = c.SearchArtists(query)
+	} else {
+		artists, err = c.GetArtists()
+	}
+
 	if err != nil {
 		return err
 	}
@@ -58,18 +76,25 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		Interactive: false,
 	}
 
-	id := cmd.StringArg("id")
-	if len(id) == 0 {
-		albums, err := c.GetAlbums()
-		if err != nil {
-			return err
-		}
+	query := cmd.StringArg("query")
+	var albums []subsonic.Album
 
-		if _, err := subsonic.ProcessAlbums(albums, opts); err != nil {
-			return err
+	if len(query) != 0 {
+		if isArtistID(query) {
+			albums, err = c.GetAlbumsByArtist(query)
+		} else {
+			// albums, err = c.SearchAlbums(query)
 		}
+	} else {
+		albums, err = c.GetAlbums()
+	}
 
-		return nil
+	if err != nil {
+		return err
+	}
+
+	if _, err := subsonic.ProcessAlbums(albums, opts); err != nil {
+		return err
 	}
 
 	return nil
@@ -88,138 +113,29 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		Interactive: false,
 	}
 
-	id := cmd.StringArg("id")
-	if len(id) == 0 {
-		songs, err := c.GetSongs()
-		if err != nil {
-			return err
-		}
+	query := cmd.StringArg("query")
+	var songs []subsonic.Song
 
-		if _, err := subsonic.ProcessSongs(songs, opts); err != nil {
-			return err
+	if len(query) != 0 {
+		if isAlbumID(query) {
+			songs, err = c.GetSongsByAlbum(query)
+		} else {
+			// songs, err = c.SearchSongs(query)
 		}
+	} else {
+		songs, err = c.GetSongs()
+	}
 
-		return nil
+	if err != nil {
+		return err
+	}
+
+	if _, err := subsonic.ProcessSongs(songs, opts); err != nil {
+		return err
 	}
 
 	return nil
 }
-
-// func interactiveSubCmd(ctx context.Context, cmd *cli.Command) error {
-// 	c, err := subsonic.NewCacheReader()
-// 	if err != nil {
-// 		return err
-// 	}
-// 	defer c.Conn.Close()
-//
-// 	if cmd.Args().Len() > 0 {
-// 		return errNoArgsAccepted
-// 	}
-//
-// 	opts := &subsonic.FormatOptions{
-// 		Color:       cmd.Bool("color"),
-// 		Interactive: true,
-// 	}
-//
-// 	artists, err := c.GetArtists()
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	artist, err := subsonic.ProcessArtists(artists, opts)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	if len(artist) == 0 {
-// 		return nil
-// 	}
-//
-// 	albums, err := c.GetAlbumsByArtist(artist)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	album, err := subsonic.ProcessAlbums(albums, opts)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	if len(album) == 0 {
-// 		return nil
-// 	}
-//
-// 	songs, err := c.GetSongsByAlbum(album)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	song, err := subsonic.ProcessSongs(songs, opts)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	fmt.Println(song)
-//
-// 	return nil
-// 	//
-// 	// if len(track) == 0 {
-// 	// 	return nil
-// 	// }
-// 	//
-// 	// urls, err := Client.GetTrackURLs(track)
-// 	// if err != nil {
-// 	// 	return err
-// 	// }
-// 	//
-// 	// return player.Queue(urls)
-// }
-
-// func queueSubCmd(ctx context.Context, cmd *cli.Command) error {
-// 	id := cmd.StringArg("id")
-// 	if len(id) == 0 {
-// 		return errIDEmpty
-// 	}
-//
-// 	urls, err := Client.GetTrackURLs(id)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	Logger.Debug("track URLs found", slog.Any("urls", urls))
-//
-// 	return player.Queue(urls)
-// }
-
-// func scrobbleSubCmd(ctx context.Context, cmd *cli.Command) error {
-// 	id := cmd.StringArg("id")
-// 	if len(id) == 0 {
-// 		return errIDEmpty
-// 	}
-//
-// 	ids, err := Client.GetTrackIDs(id)
-// 	if err != nil {
-// 		return err
-// 	}
-//
-// 	// Send off submissions, order doesn't matter
-// 	var wg sync.WaitGroup
-//
-// 	wg.Add(len(ids))
-// 	for _, i := range ids {
-// 		go func(i string) {
-// 			defer wg.Done()
-// 			_ = Client.Scrobble(i)
-// 		}(i)
-// 	}
-// 	wg.Wait()
-//
-// 	return nil
-// }
-
-// func monitorSubCmd(ctx context.Context, cmd *cli.Command) error {
-// 	return player.Monitor()
-// }
 
 func pingSubCmd(ctx context.Context, cmd *cli.Command) error {
 	resp, err := Client.Ping()
@@ -250,9 +166,7 @@ func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 	defer rw.Conn.Close()
 
-	forceSync := cmd.Bool("force")
-
-	artists, err := Client.GetLibraryArtists2()
+	artists, err := Client.GetLibraryArtists()
 	if err != nil {
 		return err
 	}
@@ -267,59 +181,47 @@ func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
 
 	start := time.Now() // start execution timer
 
-	for _, a := range artists {
-		fmt.Printf("\033[2K\rsyncing artist %s", a.Name)
+	syncID, err := rw.IncrementSyncID()
+	if err != nil {
+		return err
+	}
 
-		shouldSyncArtist, err := ro.ShouldSync(a.ID)
-		if err != nil {
+	for _, ar := range artists {
+		fmt.Printf("\033[2K\rsyncing artist %s", ar.Name)
+
+		if err := rw.UpsertArtist(ar, syncID); err != nil {
 			return err
 		}
 
-		if shouldSyncArtist || forceSync {
-			if err := rw.UpsertArtist(a); err != nil {
-				return err
-			}
-		}
-
-		albums, err := Client.GetArtistAlbums2(a.ID)
+		albums, err := Client.GetArtistAlbums(ar.ID)
 		if err != nil {
 			return err
 		}
 
 		totalAlbums = totalAlbums + len(albums)
 
-		for _, r := range albums {
-			shouldSyncAlbum, err := ro.ShouldSync(r.ID)
-			if err != nil {
+		for _, al := range albums {
+			if err := rw.UpsertAlbum(al, syncID); err != nil {
 				return err
 			}
 
-			if shouldSyncAlbum || forceSync {
-				if err := rw.UpsertAlbum(r); err != nil {
-					return err
-				}
-			}
-
-			songs, err := Client.GetAlbumSongs2(r.ID)
+			songs, err := Client.GetAlbumSongs(al.ID)
 			if err != nil {
 				return err
 			}
 
 			totalSongs = totalSongs + len(songs)
 
-			for _, s := range songs {
-				shouldSyncSong, err := ro.ShouldSync(s.ID)
-				if err != nil {
+			for _, tr := range songs {
+				if err := rw.UpsertSong(tr, syncID); err != nil {
 					return err
-				}
-
-				if shouldSyncSong || forceSync {
-					if err := rw.UpsertSong(s); err != nil {
-						return err
-					}
 				}
 			}
 		}
+	}
+
+	if err := rw.PruneCache(syncID); err != nil {
+		return err
 	}
 
 	end := time.Since(start)

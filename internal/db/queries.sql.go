@@ -10,17 +10,6 @@ import (
 	"database/sql"
 )
 
-const deleteCacheMetadata = `-- name: DeleteCacheMetadata :exec
-;
-
-delete from cache_metadata where id = ?
-`
-
-func (q *Queries) DeleteCacheMetadata(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteCacheMetadata, id)
-	return err
-}
-
 const getAlbum = `-- name: GetAlbum :one
 ;
 
@@ -71,15 +60,31 @@ join albums al on s.parent = al.id
 where al.id = ?
 `
 
-func (q *Queries) GetAlbumWithSongs(ctx context.Context, id string) ([]Song, error) {
+type GetAlbumWithSongsRow struct {
+	ID         string
+	Suffix     sql.NullString
+	Title      string
+	Parent     string
+	Type       sql.NullString
+	Track      sql.NullInt64
+	DiscNumber sql.NullInt64
+	BitRate    sql.NullInt64
+	Duration   sql.NullInt64
+	Size       sql.NullInt64
+	IsDir      sql.NullBool
+	CreatedAt  sql.NullTime
+	UpdatedAt  sql.NullTime
+}
+
+func (q *Queries) GetAlbumWithSongs(ctx context.Context, id string) ([]GetAlbumWithSongsRow, error) {
 	rows, err := q.db.QueryContext(ctx, getAlbumWithSongs, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Song
+	var items []GetAlbumWithSongsRow
 	for rows.Next() {
-		var i Song
+		var i GetAlbumWithSongsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Suffix,
@@ -227,9 +232,17 @@ from artists
 where id = ?
 `
 
-func (q *Queries) GetArtist(ctx context.Context, id string) (Artist, error) {
+type GetArtistRow struct {
+	ID         string
+	Name       string
+	AlbumCount int64
+	CreatedAt  sql.NullTime
+	UpdatedAt  sql.NullTime
+}
+
+func (q *Queries) GetArtist(ctx context.Context, id string) (GetArtistRow, error) {
 	row := q.db.QueryRowContext(ctx, getArtist, id)
-	var i Artist
+	var i GetArtistRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -303,15 +316,23 @@ select id, name, album_count, created_at, updated_at
 from artists
 `
 
-func (q *Queries) GetArtists(ctx context.Context) ([]Artist, error) {
+type GetArtistsRow struct {
+	ID         string
+	Name       string
+	AlbumCount int64
+	CreatedAt  sql.NullTime
+	UpdatedAt  sql.NullTime
+}
+
+func (q *Queries) GetArtists(ctx context.Context) ([]GetArtistsRow, error) {
 	rows, err := q.db.QueryContext(ctx, getArtists)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Artist
+	var items []GetArtistsRow
 	for rows.Next() {
-		var i Artist
+		var i GetArtistsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -330,27 +351,6 @@ func (q *Queries) GetArtists(ctx context.Context) ([]Artist, error) {
 		return nil, err
 	}
 	return items, nil
-}
-
-const getCacheMetadata = `-- name: GetCacheMetadata :one
-;
-
-select id, type, ttl_seconds, last_updated, created_at
-from cache_metadata
-where id = ?
-`
-
-func (q *Queries) GetCacheMetadata(ctx context.Context, id string) (CacheMetadatum, error) {
-	row := q.db.QueryRowContext(ctx, getCacheMetadata, id)
-	var i CacheMetadatum
-	err := row.Scan(
-		&i.ID,
-		&i.Type,
-		&i.TtlSeconds,
-		&i.LastUpdated,
-		&i.CreatedAt,
-	)
-	return i, err
 }
 
 const getSong = `-- name: GetSong :one
@@ -551,195 +551,11 @@ join albums al on s.parent = al.id
 where al.parent = ?
 `
 
-func (q *Queries) GetSongsByArtist(ctx context.Context, parent string) ([]Song, error) {
-	rows, err := q.db.QueryContext(ctx, getSongsByArtist, parent)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Song
-	for rows.Next() {
-		var i Song
-		if err := rows.Scan(
-			&i.ID,
-			&i.Suffix,
-			&i.Title,
-			&i.Parent,
-			&i.Type,
-			&i.Track,
-			&i.DiscNumber,
-			&i.BitRate,
-			&i.Duration,
-			&i.Size,
-			&i.IsDir,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const isCacheExpired = `-- name: IsCacheExpired :one
-;
-
-select case
-    when (julianday('now') - julianday(last_updated)) * 24 * 60 * 60 > ttl_seconds then cast(1 as bool)
-    else cast(0 as bool)
-end as is_expired
-from cache_metadata
-where id = ?
-`
-
-func (q *Queries) IsCacheExpired(ctx context.Context, id string) (bool, error) {
-	row := q.db.QueryRowContext(ctx, isCacheExpired, id)
-	var is_expired bool
-	err := row.Scan(&is_expired)
-	return is_expired, err
-}
-
-const searchAlbums = `-- name: SearchAlbums :many
-;
-
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
-from albums al
-join artists ar on al.parent = ar.id
-where al.name like '%' || ?1 || '%'
-order by
-    case 
-        when al.name = @search then 1
-        when al.name like @search || '%' then 2
-        when al.name like '%' || @search then 3
-        else 4
-    end,
-    al.name
-`
-
-type SearchAlbumsRow struct {
-	ID         string
-	Name       string
-	Genre      sql.NullString
-	Year       sql.NullInt64
-	SongCount  sql.NullInt64
-	Duration   sql.NullInt64
-	Parent     string
-	ParentName string
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
-}
-
-func (q *Queries) SearchAlbums(ctx context.Context, search sql.NullString) ([]SearchAlbumsRow, error) {
-	rows, err := q.db.QueryContext(ctx, searchAlbums, search)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SearchAlbumsRow
-	for rows.Next() {
-		var i SearchAlbumsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Genre,
-			&i.Year,
-			&i.SongCount,
-			&i.Duration,
-			&i.Parent,
-			&i.ParentName,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchArtists = `-- name: SearchArtists :many
-;
-
-select id, name, album_count, created_at, updated_at
-from artists
-where name like '%' || ?1 || '%'
-order by
-    case 
-        when name = @search then 1
-        when name like @search || '%' then 2
-        when name like '%' || @search then 3
-        else 4
-    end,
-    name
-`
-
-func (q *Queries) SearchArtists(ctx context.Context, search sql.NullString) ([]Artist, error) {
-	rows, err := q.db.QueryContext(ctx, searchArtists, search)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Artist
-	for rows.Next() {
-		var i Artist
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.AlbumCount,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchSongs = `-- name: SearchSongs :many
-;
-
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where s.title like '%' || ?1 || '%'
-order by
-    case 
-        when s.title = @search then 1
-        when s.title like @search || '%' then 2
-        when s.title like '%' || @search then 3
-        else 4
-    end,
-    s.title
-`
-
-type SearchSongsRow struct {
+type GetSongsByArtistRow struct {
 	ID         string
 	Suffix     sql.NullString
 	Title      string
 	Parent     string
-	ParentName string
-	ArtistName string
 	Type       sql.NullString
 	Track      sql.NullInt64
 	DiscNumber sql.NullInt64
@@ -751,22 +567,20 @@ type SearchSongsRow struct {
 	UpdatedAt  sql.NullTime
 }
 
-func (q *Queries) SearchSongs(ctx context.Context, search sql.NullString) ([]SearchSongsRow, error) {
-	rows, err := q.db.QueryContext(ctx, searchSongs, search)
+func (q *Queries) GetSongsByArtist(ctx context.Context, parent string) ([]GetSongsByArtistRow, error) {
+	rows, err := q.db.QueryContext(ctx, getSongsByArtist, parent)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SearchSongsRow
+	var items []GetSongsByArtistRow
 	for rows.Next() {
-		var i SearchSongsRow
+		var i GetSongsByArtistRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Suffix,
 			&i.Title,
 			&i.Parent,
-			&i.ParentName,
-			&i.ArtistName,
 			&i.Type,
 			&i.Track,
 			&i.DiscNumber,
@@ -790,13 +604,57 @@ func (q *Queries) SearchSongs(ctx context.Context, search sql.NullString) ([]Sea
 	return items, nil
 }
 
+const incrementSyncID = `-- name: IncrementSyncID :one
+update global_metadata
+set value = value + 1
+where key = 'current_sync_id'
+returning value
+`
+
+func (q *Queries) IncrementSyncID(ctx context.Context) (sql.NullInt64, error) {
+	row := q.db.QueryRowContext(ctx, incrementSyncID)
+	var value sql.NullInt64
+	err := row.Scan(&value)
+	return value, err
+}
+
+const pruneAlbums = `-- name: PruneAlbums :exec
+delete from albums where sync_id < ?
+`
+
+func (q *Queries) PruneAlbums(ctx context.Context, syncID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, pruneAlbums, syncID)
+	return err
+}
+
+const pruneArtists = `-- name: PruneArtists :exec
+;
+
+delete from artists where sync_id < ?
+`
+
+func (q *Queries) PruneArtists(ctx context.Context, syncID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, pruneArtists, syncID)
+	return err
+}
+
+const pruneSongs = `-- name: PruneSongs :exec
+delete from songs where sync_id < ?
+`
+
+func (q *Queries) PruneSongs(ctx context.Context, syncID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, pruneSongs, syncID)
+	return err
+}
+
 const upsertAlbum = `-- name: UpsertAlbum :exec
 ;
 
-insert into albums (id, name, genre, year, song_count, duration, parent, created_at, updated_at)
-values (?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp)
+insert into albums (id, name, genre, year, song_count, duration, parent, created_at, updated_at, sync_id)
+values (?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp, ?)
 on conflict(id) do update
 set name = excluded.name,
+	sync_id = excluded.sync_id,
     genre = excluded.genre,
     year = excluded.year,
     song_count = excluded.song_count,
@@ -813,6 +671,7 @@ type UpsertAlbumParams struct {
 	SongCount sql.NullInt64
 	Duration  sql.NullInt64
 	Parent    string
+	SyncID    sql.NullInt64
 }
 
 func (q *Queries) UpsertAlbum(ctx context.Context, arg UpsertAlbumParams) error {
@@ -824,6 +683,7 @@ func (q *Queries) UpsertAlbum(ctx context.Context, arg UpsertAlbumParams) error 
 		arg.SongCount,
 		arg.Duration,
 		arg.Parent,
+		arg.SyncID,
 	)
 	return err
 }
@@ -831,10 +691,11 @@ func (q *Queries) UpsertAlbum(ctx context.Context, arg UpsertAlbumParams) error 
 const upsertArtist = `-- name: UpsertArtist :exec
 ;
 
-insert into artists(id, name, album_count, created_at, updated_at)
-values (?, ?, ?, current_timestamp, current_timestamp)
+insert into artists(id, name, album_count, created_at, updated_at, sync_id)
+values (?, ?, ?, current_timestamp, current_timestamp, ?)
 on conflict(id) do update
 set name = excluded.name,
+	sync_id = excluded.sync_id,
     album_count = excluded.album_count,
     updated_at = current_timestamp
 `
@@ -843,42 +704,27 @@ type UpsertArtistParams struct {
 	ID         string
 	Name       string
 	AlbumCount int64
+	SyncID     sql.NullInt64
 }
 
 func (q *Queries) UpsertArtist(ctx context.Context, arg UpsertArtistParams) error {
-	_, err := q.db.ExecContext(ctx, upsertArtist, arg.ID, arg.Name, arg.AlbumCount)
-	return err
-}
-
-const upsertCacheMetadata = `-- name: UpsertCacheMetadata :exec
-;
-
-insert into cache_metadata (id, type, ttl_seconds, last_updated, created_at)
-values (?, ?, ?, current_timestamp, current_timestamp)
-on conflict(id) do update set
-    type = excluded.type,
-    ttl_seconds = excluded.ttl_seconds,
-    last_updated = current_timestamp
-`
-
-type UpsertCacheMetadataParams struct {
-	ID         string
-	Type       string
-	TtlSeconds int64
-}
-
-func (q *Queries) UpsertCacheMetadata(ctx context.Context, arg UpsertCacheMetadataParams) error {
-	_, err := q.db.ExecContext(ctx, upsertCacheMetadata, arg.ID, arg.Type, arg.TtlSeconds)
+	_, err := q.db.ExecContext(ctx, upsertArtist,
+		arg.ID,
+		arg.Name,
+		arg.AlbumCount,
+		arg.SyncID,
+	)
 	return err
 }
 
 const upsertSong = `-- name: UpsertSong :exec
 ;
 
-insert into songs (id, suffix, title, parent, type, track, disc_number, bit_rate, duration, size, is_dir, created_at, updated_at)
-values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp)
+insert into songs (id, suffix, title, parent, type, track, disc_number, bit_rate, duration, size, is_dir, created_at, updated_at, sync_id)
+values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, current_timestamp, current_timestamp, ?)
 on conflict(id) do update
 set suffix = excluded.suffix,
+	sync_id = excluded.sync_id,
     title = excluded.title,
     parent = excluded.parent,
     type = excluded.type,
@@ -903,6 +749,7 @@ type UpsertSongParams struct {
 	Duration   sql.NullInt64
 	Size       sql.NullInt64
 	IsDir      sql.NullBool
+	SyncID     sql.NullInt64
 }
 
 func (q *Queries) UpsertSong(ctx context.Context, arg UpsertSongParams) error {
@@ -918,6 +765,7 @@ func (q *Queries) UpsertSong(ctx context.Context, arg UpsertSongParams) error {
 		arg.Duration,
 		arg.Size,
 		arg.IsDir,
+		arg.SyncID,
 	)
 	return err
 }

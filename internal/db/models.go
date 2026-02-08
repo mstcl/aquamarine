@@ -10,6 +10,7 @@ import (
 
 type Album struct {
 	ID        string
+	SyncID    sql.NullInt64
 	Parent    string
 	Name      string
 	Genre     sql.NullString
@@ -22,22 +23,21 @@ type Album struct {
 
 type Artist struct {
 	ID         string
+	SyncID     sql.NullInt64
 	Name       string
 	AlbumCount int64
 	CreatedAt  sql.NullTime
 	UpdatedAt  sql.NullTime
 }
 
-type CacheMetadatum struct {
-	ID          string
-	Type        string
-	TtlSeconds  int64
-	LastUpdated sql.NullTime
-	CreatedAt   sql.NullTime
+type GlobalMetadatum struct {
+	Key   string
+	Value sql.NullInt64
 }
 
 type Song struct {
 	ID         string
+	SyncID     sql.NullInt64
 	Suffix     sql.NullString
 	Title      string
 	Parent     string

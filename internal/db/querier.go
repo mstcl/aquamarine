@@ -10,27 +10,24 @@ import (
 )
 
 type Querier interface {
-	DeleteCacheMetadata(ctx context.Context, id string) error
 	GetAlbum(ctx context.Context, id string) (GetAlbumRow, error)
-	GetAlbumWithSongs(ctx context.Context, id string) ([]Song, error)
+	GetAlbumWithSongs(ctx context.Context, id string) ([]GetAlbumWithSongsRow, error)
 	GetAlbums(ctx context.Context) ([]GetAlbumsRow, error)
 	GetAlbumsByArtist(ctx context.Context, parent string) ([]GetAlbumsByArtistRow, error)
-	GetArtist(ctx context.Context, id string) (Artist, error)
+	GetArtist(ctx context.Context, id string) (GetArtistRow, error)
 	GetArtistWithAlbums(ctx context.Context, id string) ([]GetArtistWithAlbumsRow, error)
-	GetArtists(ctx context.Context) ([]Artist, error)
-	GetCacheMetadata(ctx context.Context, id string) (CacheMetadatum, error)
+	GetArtists(ctx context.Context) ([]GetArtistsRow, error)
 	// :: songs
 	GetSong(ctx context.Context, id string) (GetSongRow, error)
 	GetSongs(ctx context.Context) ([]GetSongsRow, error)
 	GetSongsByAlbum(ctx context.Context, parent string) ([]GetSongsByAlbumRow, error)
-	GetSongsByArtist(ctx context.Context, parent string) ([]Song, error)
-	IsCacheExpired(ctx context.Context, id string) (bool, error)
-	SearchAlbums(ctx context.Context, search sql.NullString) ([]SearchAlbumsRow, error)
-	SearchArtists(ctx context.Context, search sql.NullString) ([]Artist, error)
-	SearchSongs(ctx context.Context, search sql.NullString) ([]SearchSongsRow, error)
+	GetSongsByArtist(ctx context.Context, parent string) ([]GetSongsByArtistRow, error)
+	IncrementSyncID(ctx context.Context) (sql.NullInt64, error)
+	PruneAlbums(ctx context.Context, syncID sql.NullInt64) error
+	PruneArtists(ctx context.Context, syncID sql.NullInt64) error
+	PruneSongs(ctx context.Context, syncID sql.NullInt64) error
 	UpsertAlbum(ctx context.Context, arg UpsertAlbumParams) error
 	UpsertArtist(ctx context.Context, arg UpsertArtistParams) error
-	UpsertCacheMetadata(ctx context.Context, arg UpsertCacheMetadataParams) error
 	UpsertSong(ctx context.Context, arg UpsertSongParams) error
 }
 
