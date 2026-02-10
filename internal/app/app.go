@@ -63,10 +63,10 @@ func Start() error {
 			{
 				Name:    "list",
 				Aliases: []string{"ls"},
-
 				Commands: []*cli.Command{
 					{
 						Name:      "artists",
+						Aliases:   []string{"ar"},
 						Usage:     "list all artists in the library",
 						ArgsUsage: "[search query]",
 
@@ -79,6 +79,7 @@ func Start() error {
 					},
 					{
 						Name:      "albums",
+						Aliases:   []string{"al"},
 						Usage:     "list all albums or search albums by name",
 						ArgsUsage: "[ar-<artist id> | search query]",
 
@@ -91,6 +92,7 @@ func Start() error {
 					},
 					{
 						Name:      "songs",
+						Aliases:   []string{"s", "tr"},
 						Usage:     "list all songs or search songs by title",
 						ArgsUsage: "[al-<album id> | search query]",
 
@@ -119,51 +121,6 @@ func Start() error {
 				Before: initClientBeforeHook,
 				Action: pingSubCmd,
 			},
-			// {
-			// 	Name:    "interactive",
-			// 	Usage:   "interactive mode with fzf (requires fzf executable on PATH)",
-			// 	Aliases: []string{"i"},
-			//
-			// 	Before: initClientBeforeHook,
-			// 	Action: interactiveSubCmd,
-			//
-			// 	UseShortOptionHandling: true,
-			// 	Flags: []cli.Flag{
-			// 		ColorFlag(),
-			// 	},
-			// },
-			// {
-			// 	Name:    "queue",
-			// 	Usage:   "queue album or track ID", // TODO: add artist queue
-			// 	Aliases: []string{"q"},
-			//
-			// 	ArgsUsage: "<album/track id>",
-			// 	Arguments: []cli.Argument{
-			// 		&cli.StringArg{Name: "id"},
-			// 	},
-			//
-			// 	Before: initClientBeforeHook,
-			// 	Action: queueSubCmd,
-			// },
-			// {
-			// 	Name:      "scrobble",
-			// 	Aliases:   []string{"s"},
-			// 	ArgsUsage: "<album/track id>",
-			// 	Arguments: []cli.Argument{
-			// 		&cli.StringArg{Name: "id"},
-			// 	},
-			// 	Usage:  "scrobble album or track ID", // TODO: add artist scrobble
-			// 	Before: initClientBeforeHook,
-			// 	Action: scrobbleSubCmd,
-			// },
-			// 	{
-			// 		Name:    "monitor",
-			// 		Usage:   "Run monitor daemon to scrobble automatically",
-			// 		Aliases: []string{"s"},
-			//
-			// 		Before: initClientBeforeHook,
-			// 		Action: monitorSubCmd,
-			// 	},
 		},
 	}
 
