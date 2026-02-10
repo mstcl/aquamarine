@@ -5,13 +5,13 @@ where key = 'current_sync_id'
 returning value;
 
 -- name: GetArtist :one
-select id, name, album_count, created_at, updated_at
+select sqlc.embed(artists)
 from artists
 where id = ?
 ;
 
 -- name: GetArtists :many
-select id, name, album_count, created_at, updated_at
+select sqlc.embed(artists)
 from artists
 ;
 
@@ -26,7 +26,9 @@ set name = excluded.name,
 ;
 
 -- name: GetAlbum :one
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
+select
+	sqlc.embed(al),
+    ar.name as artist
 from albums al
 join artists ar on al.parent = ar.id
 where al.id = ?
@@ -34,14 +36,18 @@ limit 1
 ;
 
 -- name: GetAlbums :many
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
+select
+	sqlc.embed(al),
+    ar.name AS artist
 from albums al
 join artists ar on al.parent = ar.id
 order by al.name
 ;
 
 -- name: GetAlbumsByArtist :many
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
+select
+	sqlc.embed(al),
+    ar.name AS artist
 from albums al
 join artists ar on al.parent = ar.id
 where al.parent = ?
@@ -65,16 +71,22 @@ set name = excluded.name,
 -- :: songs
 
 -- name: GetSong :one
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    sqlc.embed(s),
+    ar.name as artist,
+    al.name as album
 from songs s
 join albums al on s.parent = al.id
 join artists ar on al.parent = ar.id
 where s.id = ?
-limit 1;
+limit 1
 ;
 
 -- name: GetSongs :many
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    sqlc.embed(s),
+    ar.name as artist,
+    al.name as album
 from songs s
 join albums al on s.parent = al.id
 join artists ar on al.parent = ar.id
@@ -82,7 +94,10 @@ order by s.title
 ;
 
 -- name: GetSongsByAlbum :many
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    sqlc.embed(s),
+    ar.name as artist,
+    al.name as album
 from songs s
 join albums al on s.parent = al.id
 join artists ar on al.parent = ar.id
@@ -109,24 +124,14 @@ set suffix = excluded.suffix,
 ;
 
 -- name: GetSongsByArtist :many
-select s.id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    sqlc.embed(s),
+    al.name as album_name,
+    ar.name as artist_name
 from songs s
 join albums al on s.parent = al.id
-where al.parent = ?
-;
-
--- name: GetArtistWithAlbums :many
-select al.id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, al.created_at, al.updated_at
-from albums al
 join artists ar on al.parent = ar.id
 where ar.id = ?
-;
-
--- name: GetAlbumWithSongs :many
-select s.id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
-from songs s
-join albums al on s.parent = al.id
-where al.id = ?
 ;
 
 -- name: PruneArtists :exec

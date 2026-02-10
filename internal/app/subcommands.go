@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/mstcl/aquamarine/internal/store"
 	"github.com/mstcl/aquamarine/internal/subsonic"
 	"github.com/urfave/cli/v3"
 )
@@ -30,11 +31,11 @@ func isSongID(s string) bool {
 }
 
 func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
-	c, err := subsonic.NewCacheReader()
+	r, err := store.NewReader()
 	if err != nil {
 		return err
 	}
-	defer c.Conn.Close()
+	defer r.Conn.Close()
 
 	opts := &subsonic.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
@@ -49,7 +50,7 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		Logger.Debug("searching for artist", slog.String("query", query))
 		// artists, err = c.SearchArtists(query)
 	} else {
-		artists, err = c.GetArtists()
+		artists, err = r.GetArtists()
 	}
 
 	if err != nil {
@@ -64,11 +65,11 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
-	c, err := subsonic.NewCacheReader()
+	r, err := store.NewReader()
 	if err != nil {
 		return err
 	}
-	defer c.Conn.Close()
+	defer r.Conn.Close()
 
 	opts := &subsonic.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
@@ -81,12 +82,12 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 
 	if len(query) != 0 {
 		if isArtistID(query) {
-			albums, err = c.GetAlbumsByArtist(query)
+			albums, err = r.GetAlbumsByArtist(query)
 		} else {
 			// albums, err = c.SearchAlbums(query)
 		}
 	} else {
-		albums, err = c.GetAlbums()
+		albums, err = r.GetAlbums()
 	}
 
 	if err != nil {
@@ -101,11 +102,11 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
-	c, err := subsonic.NewCacheReader()
+	r, err := store.NewReader()
 	if err != nil {
 		return err
 	}
-	defer c.Conn.Close()
+	defer r.Conn.Close()
 
 	opts := &subsonic.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
@@ -118,12 +119,12 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 
 	if len(query) != 0 {
 		if isAlbumID(query) {
-			songs, err = c.GetSongsByAlbum(query)
+			songs, err = r.GetSongsByAlbum(query)
 		} else {
 			// songs, err = c.SearchSongs(query)
 		}
 	} else {
-		songs, err = c.GetSongs()
+		songs, err = r.GetSongs()
 	}
 
 	if err != nil {
@@ -154,17 +155,17 @@ func pingSubCmd(ctx context.Context, cmd *cli.Command) error {
 }
 
 func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
-	ro, err := subsonic.NewCacheReader()
+	r, err := store.NewReader()
 	if err != nil {
 		return err
 	}
-	defer ro.Conn.Close()
+	defer r.Conn.Close()
 
-	rw, err := subsonic.NewCacheWriter()
+	w, err := store.NewWriter()
 	if err != nil {
 		return err
 	}
-	defer rw.Conn.Close()
+	defer w.Conn.Close()
 
 	artists, err := Client.GetLibraryArtists()
 	if err != nil {
@@ -181,7 +182,7 @@ func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
 
 	start := time.Now() // start execution timer
 
-	syncID, err := rw.IncrementSyncID()
+	syncID, err := w.IncrementSyncID()
 	if err != nil {
 		return err
 	}
@@ -189,7 +190,7 @@ func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
 	for _, ar := range artists {
 		fmt.Printf("\033[2K\rsyncing artist %s", ar.Name)
 
-		if err := rw.UpsertArtist(ar, syncID); err != nil {
+		if err := w.UpsertArtist(ar, syncID); err != nil {
 			return err
 		}
 
@@ -201,7 +202,7 @@ func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
 		totalAlbums = totalAlbums + len(albums)
 
 		for _, al := range albums {
-			if err := rw.UpsertAlbum(al, syncID); err != nil {
+			if err := w.UpsertAlbum(al, syncID); err != nil {
 				return err
 			}
 
@@ -213,14 +214,14 @@ func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
 			totalSongs = totalSongs + len(songs)
 
 			for _, tr := range songs {
-				if err := rw.UpsertSong(tr, syncID); err != nil {
+				if err := w.UpsertSong(tr, syncID); err != nil {
 					return err
 				}
 			}
 		}
 	}
 
-	if err := rw.PruneCache(syncID); err != nil {
+	if err := w.Prune(syncID); err != nil {
 		return err
 	}
 
