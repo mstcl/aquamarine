@@ -11,17 +11,15 @@ import (
 
 type Querier interface {
 	GetAlbum(ctx context.Context, id string) (GetAlbumRow, error)
-	GetAlbumWithSongs(ctx context.Context, id string) ([]GetAlbumWithSongsRow, error)
 	GetAlbums(ctx context.Context) ([]GetAlbumsRow, error)
 	GetAlbumsByArtist(ctx context.Context, parent string) ([]GetAlbumsByArtistRow, error)
 	GetArtist(ctx context.Context, id string) (GetArtistRow, error)
-	GetArtistWithAlbums(ctx context.Context, id string) ([]GetArtistWithAlbumsRow, error)
 	GetArtists(ctx context.Context) ([]GetArtistsRow, error)
 	// :: songs
 	GetSong(ctx context.Context, id string) (GetSongRow, error)
 	GetSongs(ctx context.Context) ([]GetSongsRow, error)
 	GetSongsByAlbum(ctx context.Context, parent string) ([]GetSongsByAlbumRow, error)
-	GetSongsByArtist(ctx context.Context, parent string) ([]GetSongsByArtistRow, error)
+	GetSongsByArtist(ctx context.Context, id string) ([]GetSongsByArtistRow, error)
 	IncrementSyncID(ctx context.Context) (sql.NullInt64, error)
 	PruneAlbums(ctx context.Context, syncID sql.NullInt64) error
 	PruneArtists(ctx context.Context, syncID sql.NullInt64) error

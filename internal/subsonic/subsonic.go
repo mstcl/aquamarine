@@ -1,244 +1,94 @@
-// Package subsonic contains logic for working with subsonic API data models
 package subsonic
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
 	"log/slog"
-	"net/http"
-	"net/url"
-	"os"
 	"slices"
-	"strings"
-
-	"github.com/mstcl/aquamarine/internal/cache"
 )
 
 var Logger *slog.Logger
 
-type Client struct {
-	Username string
-	Password string
-	Host     string
+type Song struct {
+	// Album    string `json:"album"`
+	// AlbumID  string `json:"albumId"`
+	// Artist   string `json:"artist"`
+	// ArtistID string `json:"artistId"`
+	// DisplayArtist string `json:"displayArtist"`
+	// DisplayAlbumArtist string    `json:"displayAlbumArtist"`
+	// CoverArt      string `json:"coverArt"`
+	// Year          int       `json:"year"`
+	// Created       time.Time `json:"created"`
+	// MusicBrainzID string `json:"musicBrainzId"`
+	// ContentType string `json:"contentType"`
+	// Path       string `json:"path"`
+	// IsVideo    bool   `json:"isVideo"`
+
+	ID         string `json:"id"`     // Prefix should be `tr-`
+	Suffix     string `json:"suffix"` // flac/mp3 etc.
+	Title      string `json:"title"`  // Main song title
+	Parent     string `json:"parent"` // Parent album
+	ParentName string `json:"-"`      // Parent album name
+	ArtistName string `json:"-"`      // Parent artist name
+	Type       string `json:"type"`   // Should be music
+	Track      int    `json:"track"`
+	DiscNumber int    `json:"discNumber"`
+	BitRate    int    `json:"bitRate"`
+	Duration   int    `json:"duration"` // In seconds
+	Size       int    `json:"size"`     // In bytes
+	IsDir      bool   `json:"isDir"`    // Important to know we can stream this
 }
 
-// defaultQuery returns GET query params filled in with some values present in
-// all queries
-func defaultQuery(c *Client) url.Values {
-	query := url.Values{}
-	token, salt := authToken(c.Password)
-	query.Set("t", token)
-	query.Set("s", salt)
-	query.Set("u", c.Username)
-	query.Set("v", "1.15.0")
-	query.Set("c", "aquamarine")
-	query.Set("f", "json")
+type Album struct {
+	// Artist        string    `json:"artist"`
+	// CoverArt      string    `json:"coverArt"`
+	// Title         string    `json:"title"`
+	// PlayCount     int       `json:"playCount"`
+	// Album         string    `json:"album"`
+	// DisplayArtist string `json:"displayArtist"`
+	// Created time.Time `json:"created"`
 
-	return query
+	ID         string `json:"id"`       // Prefix should be `al-`
+	Parent     string `json:"artistId"` // Parent artist
+	ParentName string `json:"-"`
+	Name       string `json:"name"` // UTF-8 name
+	Genre      string `json:"genre"`
+	Songs      []Song `json:"song"`
+	Year       int    `json:"year"`
+	SongCount  int    `json:"songCount"`
+	Duration   int    `json:"duration"` // In seconds
 }
 
-type Formatter[T any, O *FormatOptions] interface {
-	func(T, O) (string, error)
+type Artist struct {
+	// CoverArt string `json:"coverArt"`
+
+	ID         string  `json:"id"`         // Prefix should be `ar-`
+	Name       string  `json:"name"`       // UTF-8 name
+	Albums     []Album `json:"album"`      // Albums
+	AlbumCount int     `json:"albumCount"` // Number of albums
 }
 
-// getTrackIDsFromCache
-func getTrackIDsFromCache(
-	id string,
-) ([]Song, error) {
-	cachePath := cache.GetPath(id)
-
-	songs := []Song{}
-
-	file, err := os.Open(cachePath)
-	if err != nil {
-		return nil, err
-	}
-
-	defer file.Close()
-
-	if err := json.NewDecoder(file).Decode(&songs); err != nil {
-		return nil, err
-	}
-
-	return songs, nil
+type Index struct {
+	Name    string   `json:"name"`
+	Artists []Artist `json:"artist"`
 }
 
-// isAlbum Returns true if a Subsonic id is an album
-func isAlbum(id string) bool {
-	return strings.HasPrefix(id, "al")
+type Artists struct {
+	IgnoredArticles string  `json:"ignoredArticles"`
+	Index           []Index `json:"index"`
 }
 
-// isArtist Returns true if a Subsonic id is an artist
-func isArtist(id string) bool {
-	return strings.HasPrefix(id, "ar")
+type SubsonicResponse struct {
+	Status        string  `json:"status"`        // Should return "ok"
+	Version       string  `json:"version"`       // Should return server version
+	Type          string  `json:"type"`          // Should return server name, e.g. "gonic"
+	ServerVersion string  `json:"serverVersion"` // Should return subsonic API version
+	Artists       Artists `json:"artists"`       // Relevant for GetArtists()
+	Artist        Artist  `json:"artist"`        // Relevant for GetArtist()
+	Album         Album   `json:"album"`         // Relevant for GetAlbum()
+	OpenSubsonic  bool    `json:"openSubsonic"`  // Should return true
 }
 
-// isTrack Returns true if a Subsonic id is a track
-func isTrack(id string) bool {
-	return strings.HasPrefix(id, "tr")
-}
-
-// Formats and constructs stream url, ignoring directories
-//
-// The id is prefixed with `tr`, e.g. something like `tr-1293`
-// https://www.subsonic.org/pages/api.jsp#stream
-func (c *Client) constructTrackURL(id string) string {
-	query := defaultQuery(c)
-	query.Set("id", id)
-
-	url := c.Host + "/rest/stream" + "?" + query.Encode()
-
-	return url
-}
-
-// Get and unmarshal http response
-func (c *Client) sendGetRequest(requestURL string) (*Response, error) {
-	res, err := http.Get(requestURL)
-	if err != nil {
-		return nil, err
-	}
-
-	if res.Body != nil {
-		defer res.Body.Close()
-	}
-
-	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	var decodedBody Response
-	if err := json.Unmarshal(body, &decodedBody); err != nil {
-		return nil, err
-	}
-
-	return &decodedBody, nil
-}
-
-// Ping the server
-func (c *Client) Ping() (*Response, error) {
-	query := defaultQuery(c)
-	requestURL := c.Host + "/rest/ping" + "?" + query.Encode()
-
-	return c.sendGetRequest(requestURL)
-}
-
-// Scrobble sends a scrobble submission, where the id is a track id
-// https://www.subsonic.org/pages/api.jsp#scrobble
-func (c *Client) Scrobble(id string) (err error) {
-	query := defaultQuery(c)
-	query.Set("id", id)
-
-	requestURL := c.Host + "/rest/scrobble" + "?" + query.Encode()
-	_, err = c.sendGetRequest(requestURL)
-	return err
-}
-
-func (c *Client) GetLibraryArtists() ([]Artist, error) {
-	query := defaultQuery(c)
-	requestURL := c.Host + "/rest/getArtists" + "?" + query.Encode()
-
-	res, err := c.sendGetRequest(requestURL)
-	if err != nil {
-		return nil, err
-	}
-
-	indexes := res.SubsonicResponse.Artists
-	artists := indexes.ExtractArtists()
-
-	return artists, nil
-}
-
-func (c *Client) GetArtistAlbums(
-	id string,
-) ([]Album, error) {
-	query := defaultQuery(c)
-	query.Set("id", id)
-	requestURL := c.Host + "/rest/getArtist" + "?" + query.Encode()
-
-	res, err := c.sendGetRequest(requestURL)
-	if err != nil {
-		return nil, err
-	}
-
-	albums := res.SubsonicResponse.Artist.Albums
-
-	return albums, nil
-}
-
-func (c *Client) GetAlbumSongs(
-	id string,
-) ([]Song, error) {
-	query := defaultQuery(c)
-	query.Set("id", id)
-	requestURL := c.Host + "/rest/getAlbum" + "?" + query.Encode()
-
-	res, err := c.sendGetRequest(requestURL)
-	if err != nil {
-		return nil, err
-	}
-
-	songs := res.SubsonicResponse.Album.Songs
-	return songs, nil
-}
-
-// GetTrackURLs return track URLs given track/album ID
-var errArtistIDNotAccepted = errors.New("command doesn't accept artist IDs")
-
-func (c *Client) GetTrackURLs(id string) ([]string, error) {
-	if isArtist(id) {
-		return nil, errArtistIDNotAccepted
-	}
-
-	if isTrack(id) {
-		Logger.Debug("id is already a track", slog.String("id", id))
-
-		return []string{c.constructTrackURL(id)}, nil
-	}
-
-	// if _, err := c.GetAlbumSongs(id, false, &FormatOptions{Color: true}); err != nil {
-	// 	return nil, fmt.Errorf("GetTrackURLs: %w", err)
-	// }
-
-	songs, err := getTrackIDsFromCache(id)
-	if err != nil {
-		return nil, fmt.Errorf("GetTrackURLs: %w", err)
-	}
-
-	trackURLs := []string{}
-
-	for _, t := range songs {
-		trackURLs = append(trackURLs, c.constructTrackURL(t.ID))
-	}
-
-	return trackURLs, nil
-}
-
-// GetTrackIDs returns track ID if it's a track If it's an album, return all
-// track IDs of that album
-func (c *Client) GetTrackIDs(id string) ([]string, error) {
-	if !isAlbum(id) {
-		return []string{id}, nil
-	}
-
-	// Fetch and cache if not done so
-	// if _, err := c.GetAlbumSongs(id, false, &FormatOptions{}); err != nil {
-	// 	return nil, err
-	// }
-
-	songs, err := getTrackIDsFromCache(id)
-	if err != nil {
-		return nil, fmt.Errorf("GetTrackURLs: %w", err)
-	}
-
-	trackIDs := []string{}
-	for _, t := range songs {
-		trackIDs = append(trackIDs, t.ID)
-	}
-
-	return trackIDs, nil
+type Response struct {
+	SubsonicResponse SubsonicResponse `json:"subsonic-response"`
 }
 
 // ExtractArtists removes character indexing and get all artists

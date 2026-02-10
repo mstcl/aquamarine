@@ -13,7 +13,9 @@ import (
 const getAlbum = `-- name: GetAlbum :one
 ;
 
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
+select
+	al.id, al.sync_id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.created_at, al.updated_at,
+    ar.name as artist
 from albums al
 join artists ar on al.parent = ar.id
 where al.id = ?
@@ -21,118 +23,43 @@ limit 1
 `
 
 type GetAlbumRow struct {
-	ID         string
-	Name       string
-	Genre      sql.NullString
-	Year       sql.NullInt64
-	SongCount  sql.NullInt64
-	Duration   sql.NullInt64
-	Parent     string
-	ParentName string
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Album  Album
+	Artist string
 }
 
 func (q *Queries) GetAlbum(ctx context.Context, id string) (GetAlbumRow, error) {
 	row := q.db.QueryRowContext(ctx, getAlbum, id)
 	var i GetAlbumRow
 	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Genre,
-		&i.Year,
-		&i.SongCount,
-		&i.Duration,
-		&i.Parent,
-		&i.ParentName,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Album.ID,
+		&i.Album.SyncID,
+		&i.Album.Parent,
+		&i.Album.Name,
+		&i.Album.Genre,
+		&i.Album.Year,
+		&i.Album.SongCount,
+		&i.Album.Duration,
+		&i.Album.CreatedAt,
+		&i.Album.UpdatedAt,
+		&i.Artist,
 	)
 	return i, err
-}
-
-const getAlbumWithSongs = `-- name: GetAlbumWithSongs :many
-;
-
-select s.id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
-from songs s
-join albums al on s.parent = al.id
-where al.id = ?
-`
-
-type GetAlbumWithSongsRow struct {
-	ID         string
-	Suffix     sql.NullString
-	Title      string
-	Parent     string
-	Type       sql.NullString
-	Track      sql.NullInt64
-	DiscNumber sql.NullInt64
-	BitRate    sql.NullInt64
-	Duration   sql.NullInt64
-	Size       sql.NullInt64
-	IsDir      sql.NullBool
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
-}
-
-func (q *Queries) GetAlbumWithSongs(ctx context.Context, id string) ([]GetAlbumWithSongsRow, error) {
-	rows, err := q.db.QueryContext(ctx, getAlbumWithSongs, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetAlbumWithSongsRow
-	for rows.Next() {
-		var i GetAlbumWithSongsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Suffix,
-			&i.Title,
-			&i.Parent,
-			&i.Type,
-			&i.Track,
-			&i.DiscNumber,
-			&i.BitRate,
-			&i.Duration,
-			&i.Size,
-			&i.IsDir,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const getAlbums = `-- name: GetAlbums :many
 ;
 
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
+select
+	al.id, al.sync_id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.created_at, al.updated_at,
+    ar.name AS artist
 from albums al
 join artists ar on al.parent = ar.id
 order by al.name
 `
 
 type GetAlbumsRow struct {
-	ID         string
-	Name       string
-	Genre      sql.NullString
-	Year       sql.NullInt64
-	SongCount  sql.NullInt64
-	Duration   sql.NullInt64
-	Parent     string
-	ParentName string
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Album  Album
+	Artist string
 }
 
 func (q *Queries) GetAlbums(ctx context.Context) ([]GetAlbumsRow, error) {
@@ -145,16 +72,17 @@ func (q *Queries) GetAlbums(ctx context.Context) ([]GetAlbumsRow, error) {
 	for rows.Next() {
 		var i GetAlbumsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Genre,
-			&i.Year,
-			&i.SongCount,
-			&i.Duration,
-			&i.Parent,
-			&i.ParentName,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Album.ID,
+			&i.Album.SyncID,
+			&i.Album.Parent,
+			&i.Album.Name,
+			&i.Album.Genre,
+			&i.Album.Year,
+			&i.Album.SongCount,
+			&i.Album.Duration,
+			&i.Album.CreatedAt,
+			&i.Album.UpdatedAt,
+			&i.Artist,
 		); err != nil {
 			return nil, err
 		}
@@ -172,7 +100,9 @@ func (q *Queries) GetAlbums(ctx context.Context) ([]GetAlbumsRow, error) {
 const getAlbumsByArtist = `-- name: GetAlbumsByArtist :many
 ;
 
-select al.id, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, ar.name as parent_name, al.created_at, al.updated_at
+select
+	al.id, al.sync_id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.created_at, al.updated_at,
+    ar.name AS artist
 from albums al
 join artists ar on al.parent = ar.id
 where al.parent = ?
@@ -180,16 +110,8 @@ order by al.name
 `
 
 type GetAlbumsByArtistRow struct {
-	ID         string
-	Name       string
-	Genre      sql.NullString
-	Year       sql.NullInt64
-	SongCount  sql.NullInt64
-	Duration   sql.NullInt64
-	Parent     string
-	ParentName string
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Album  Album
+	Artist string
 }
 
 func (q *Queries) GetAlbumsByArtist(ctx context.Context, parent string) ([]GetAlbumsByArtistRow, error) {
@@ -202,16 +124,17 @@ func (q *Queries) GetAlbumsByArtist(ctx context.Context, parent string) ([]GetAl
 	for rows.Next() {
 		var i GetAlbumsByArtistRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Genre,
-			&i.Year,
-			&i.SongCount,
-			&i.Duration,
-			&i.Parent,
-			&i.ParentName,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Album.ID,
+			&i.Album.SyncID,
+			&i.Album.Parent,
+			&i.Album.Name,
+			&i.Album.Genre,
+			&i.Album.Year,
+			&i.Album.SongCount,
+			&i.Album.Duration,
+			&i.Album.CreatedAt,
+			&i.Album.UpdatedAt,
+			&i.Artist,
 		); err != nil {
 			return nil, err
 		}
@@ -227,101 +150,38 @@ func (q *Queries) GetAlbumsByArtist(ctx context.Context, parent string) ([]GetAl
 }
 
 const getArtist = `-- name: GetArtist :one
-select id, name, album_count, created_at, updated_at
+select artists.id, artists.sync_id, artists.name, artists.album_count, artists.created_at, artists.updated_at
 from artists
 where id = ?
 `
 
 type GetArtistRow struct {
-	ID         string
-	Name       string
-	AlbumCount int64
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Artist Artist
 }
 
 func (q *Queries) GetArtist(ctx context.Context, id string) (GetArtistRow, error) {
 	row := q.db.QueryRowContext(ctx, getArtist, id)
 	var i GetArtistRow
 	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.AlbumCount,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Artist.ID,
+		&i.Artist.SyncID,
+		&i.Artist.Name,
+		&i.Artist.AlbumCount,
+		&i.Artist.CreatedAt,
+		&i.Artist.UpdatedAt,
 	)
 	return i, err
-}
-
-const getArtistWithAlbums = `-- name: GetArtistWithAlbums :many
-;
-
-select al.id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.parent, al.created_at, al.updated_at
-from albums al
-join artists ar on al.parent = ar.id
-where ar.id = ?
-`
-
-type GetArtistWithAlbumsRow struct {
-	ID        string
-	Parent    string
-	Name      string
-	Genre     sql.NullString
-	Year      sql.NullInt64
-	SongCount sql.NullInt64
-	Duration  sql.NullInt64
-	Parent_2  string
-	CreatedAt sql.NullTime
-	UpdatedAt sql.NullTime
-}
-
-func (q *Queries) GetArtistWithAlbums(ctx context.Context, id string) ([]GetArtistWithAlbumsRow, error) {
-	rows, err := q.db.QueryContext(ctx, getArtistWithAlbums, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetArtistWithAlbumsRow
-	for rows.Next() {
-		var i GetArtistWithAlbumsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Parent,
-			&i.Name,
-			&i.Genre,
-			&i.Year,
-			&i.SongCount,
-			&i.Duration,
-			&i.Parent_2,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const getArtists = `-- name: GetArtists :many
 ;
 
-select id, name, album_count, created_at, updated_at
+select artists.id, artists.sync_id, artists.name, artists.album_count, artists.created_at, artists.updated_at
 from artists
 `
 
 type GetArtistsRow struct {
-	ID         string
-	Name       string
-	AlbumCount int64
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Artist Artist
 }
 
 func (q *Queries) GetArtists(ctx context.Context) ([]GetArtistsRow, error) {
@@ -334,11 +194,12 @@ func (q *Queries) GetArtists(ctx context.Context) ([]GetArtistsRow, error) {
 	for rows.Next() {
 		var i GetArtistsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.AlbumCount,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Artist.ID,
+			&i.Artist.SyncID,
+			&i.Artist.Name,
+			&i.Artist.AlbumCount,
+			&i.Artist.CreatedAt,
+			&i.Artist.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -357,7 +218,10 @@ const getSong = `-- name: GetSong :one
 ;
 
 
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
+    ar.name as artist,
+    al.name as album
 from songs s
 join albums al on s.parent = al.id
 join artists ar on al.parent = ar.id
@@ -366,21 +230,9 @@ limit 1
 `
 
 type GetSongRow struct {
-	ID         string
-	Suffix     sql.NullString
-	Title      string
-	Parent     string
-	ParentName string
-	ArtistName string
-	Type       sql.NullString
-	Track      sql.NullInt64
-	DiscNumber sql.NullInt64
-	BitRate    sql.NullInt64
-	Duration   sql.NullInt64
-	Size       sql.NullInt64
-	IsDir      sql.NullBool
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Song   Song
+	Artist string
+	Album  string
 }
 
 // :: songs
@@ -388,21 +240,22 @@ func (q *Queries) GetSong(ctx context.Context, id string) (GetSongRow, error) {
 	row := q.db.QueryRowContext(ctx, getSong, id)
 	var i GetSongRow
 	err := row.Scan(
-		&i.ID,
-		&i.Suffix,
-		&i.Title,
-		&i.Parent,
-		&i.ParentName,
-		&i.ArtistName,
-		&i.Type,
-		&i.Track,
-		&i.DiscNumber,
-		&i.BitRate,
-		&i.Duration,
-		&i.Size,
-		&i.IsDir,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.Song.ID,
+		&i.Song.SyncID,
+		&i.Song.Suffix,
+		&i.Song.Title,
+		&i.Song.Parent,
+		&i.Song.Type,
+		&i.Song.Track,
+		&i.Song.DiscNumber,
+		&i.Song.BitRate,
+		&i.Song.Duration,
+		&i.Song.Size,
+		&i.Song.IsDir,
+		&i.Song.CreatedAt,
+		&i.Song.UpdatedAt,
+		&i.Artist,
+		&i.Album,
 	)
 	return i, err
 }
@@ -410,7 +263,10 @@ func (q *Queries) GetSong(ctx context.Context, id string) (GetSongRow, error) {
 const getSongs = `-- name: GetSongs :many
 ;
 
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
+    ar.name as artist,
+    al.name as album
 from songs s
 join albums al on s.parent = al.id
 join artists ar on al.parent = ar.id
@@ -418,21 +274,9 @@ order by s.title
 `
 
 type GetSongsRow struct {
-	ID         string
-	Suffix     sql.NullString
-	Title      string
-	Parent     string
-	ParentName string
-	ArtistName string
-	Type       sql.NullString
-	Track      sql.NullInt64
-	DiscNumber sql.NullInt64
-	BitRate    sql.NullInt64
-	Duration   sql.NullInt64
-	Size       sql.NullInt64
-	IsDir      sql.NullBool
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Song   Song
+	Artist string
+	Album  string
 }
 
 func (q *Queries) GetSongs(ctx context.Context) ([]GetSongsRow, error) {
@@ -445,21 +289,22 @@ func (q *Queries) GetSongs(ctx context.Context) ([]GetSongsRow, error) {
 	for rows.Next() {
 		var i GetSongsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Suffix,
-			&i.Title,
-			&i.Parent,
-			&i.ParentName,
-			&i.ArtistName,
-			&i.Type,
-			&i.Track,
-			&i.DiscNumber,
-			&i.BitRate,
-			&i.Duration,
-			&i.Size,
-			&i.IsDir,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Song.ID,
+			&i.Song.SyncID,
+			&i.Song.Suffix,
+			&i.Song.Title,
+			&i.Song.Parent,
+			&i.Song.Type,
+			&i.Song.Track,
+			&i.Song.DiscNumber,
+			&i.Song.BitRate,
+			&i.Song.Duration,
+			&i.Song.Size,
+			&i.Song.IsDir,
+			&i.Song.CreatedAt,
+			&i.Song.UpdatedAt,
+			&i.Artist,
+			&i.Album,
 		); err != nil {
 			return nil, err
 		}
@@ -477,7 +322,10 @@ func (q *Queries) GetSongs(ctx context.Context) ([]GetSongsRow, error) {
 const getSongsByAlbum = `-- name: GetSongsByAlbum :many
 ;
 
-select s.id, s.suffix, s.title, s.parent, ar.name as "parent_name", al.name as "artist_name", s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
+    ar.name as artist,
+    al.name as album
 from songs s
 join albums al on s.parent = al.id
 join artists ar on al.parent = ar.id
@@ -486,21 +334,9 @@ order by s.title
 `
 
 type GetSongsByAlbumRow struct {
-	ID         string
-	Suffix     sql.NullString
-	Title      string
-	Parent     string
-	ParentName string
-	ArtistName string
-	Type       sql.NullString
-	Track      sql.NullInt64
-	DiscNumber sql.NullInt64
-	BitRate    sql.NullInt64
-	Duration   sql.NullInt64
-	Size       sql.NullInt64
-	IsDir      sql.NullBool
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Song   Song
+	Artist string
+	Album  string
 }
 
 func (q *Queries) GetSongsByAlbum(ctx context.Context, parent string) ([]GetSongsByAlbumRow, error) {
@@ -513,21 +349,22 @@ func (q *Queries) GetSongsByAlbum(ctx context.Context, parent string) ([]GetSong
 	for rows.Next() {
 		var i GetSongsByAlbumRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Suffix,
-			&i.Title,
-			&i.Parent,
-			&i.ParentName,
-			&i.ArtistName,
-			&i.Type,
-			&i.Track,
-			&i.DiscNumber,
-			&i.BitRate,
-			&i.Duration,
-			&i.Size,
-			&i.IsDir,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Song.ID,
+			&i.Song.SyncID,
+			&i.Song.Suffix,
+			&i.Song.Title,
+			&i.Song.Parent,
+			&i.Song.Type,
+			&i.Song.Track,
+			&i.Song.DiscNumber,
+			&i.Song.BitRate,
+			&i.Song.Duration,
+			&i.Song.Size,
+			&i.Song.IsDir,
+			&i.Song.CreatedAt,
+			&i.Song.UpdatedAt,
+			&i.Artist,
+			&i.Album,
 		); err != nil {
 			return nil, err
 		}
@@ -545,30 +382,24 @@ func (q *Queries) GetSongsByAlbum(ctx context.Context, parent string) ([]GetSong
 const getSongsByArtist = `-- name: GetSongsByArtist :many
 ;
 
-select s.id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at
+select
+    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
+    al.name as album_name,
+    ar.name as artist_name
 from songs s
 join albums al on s.parent = al.id
-where al.parent = ?
+join artists ar on al.parent = ar.id
+where ar.id = ?
 `
 
 type GetSongsByArtistRow struct {
-	ID         string
-	Suffix     sql.NullString
-	Title      string
-	Parent     string
-	Type       sql.NullString
-	Track      sql.NullInt64
-	DiscNumber sql.NullInt64
-	BitRate    sql.NullInt64
-	Duration   sql.NullInt64
-	Size       sql.NullInt64
-	IsDir      sql.NullBool
-	CreatedAt  sql.NullTime
-	UpdatedAt  sql.NullTime
+	Song       Song
+	AlbumName  string
+	ArtistName string
 }
 
-func (q *Queries) GetSongsByArtist(ctx context.Context, parent string) ([]GetSongsByArtistRow, error) {
-	rows, err := q.db.QueryContext(ctx, getSongsByArtist, parent)
+func (q *Queries) GetSongsByArtist(ctx context.Context, id string) ([]GetSongsByArtistRow, error) {
+	rows, err := q.db.QueryContext(ctx, getSongsByArtist, id)
 	if err != nil {
 		return nil, err
 	}
@@ -577,19 +408,22 @@ func (q *Queries) GetSongsByArtist(ctx context.Context, parent string) ([]GetSon
 	for rows.Next() {
 		var i GetSongsByArtistRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Suffix,
-			&i.Title,
-			&i.Parent,
-			&i.Type,
-			&i.Track,
-			&i.DiscNumber,
-			&i.BitRate,
-			&i.Duration,
-			&i.Size,
-			&i.IsDir,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Song.ID,
+			&i.Song.SyncID,
+			&i.Song.Suffix,
+			&i.Song.Title,
+			&i.Song.Parent,
+			&i.Song.Type,
+			&i.Song.Track,
+			&i.Song.DiscNumber,
+			&i.Song.BitRate,
+			&i.Song.Duration,
+			&i.Song.Size,
+			&i.Song.IsDir,
+			&i.Song.CreatedAt,
+			&i.Song.UpdatedAt,
+			&i.AlbumName,
+			&i.ArtistName,
 		); err != nil {
 			return nil, err
 		}
