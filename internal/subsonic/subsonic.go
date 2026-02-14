@@ -91,7 +91,7 @@ type Response struct {
 	SubsonicResponse SubsonicResponse `json:"subsonic-response"`
 }
 
-// ExtractArtists removes character indexing and get all artists
+// ExtractArtists removes character indexing and get all artists.
 func (indexes *Artists) ExtractArtists() []Artist {
 	artists := []Artist{}
 	for _, i := range indexes.Index {

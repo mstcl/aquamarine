@@ -4,6 +4,7 @@ package config
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -34,15 +35,15 @@ func Parse(f string) (*Config, error) {
 	}
 
 	if len(c.Username) == 0 {
-		return nil, fmt.Errorf("[ERROR] 'username' must be provided")
+		return nil, errors.New("[ERROR] 'username' must be provided")
 	}
 
 	if len(c.Host) == 0 {
-		return nil, fmt.Errorf("[ERROR] 'host' must be provided")
+		return nil, errors.New("[ERROR] 'host' must be provided")
 	}
 
 	if len(c.Password) == 0 && len(c.PasswordCmd) == 0 {
-		return nil, fmt.Errorf("[ERROR] Either 'password' or 'password_cmd' must be provided")
+		return nil, errors.New("[ERROR] Either 'password' or 'password_cmd' must be provided")
 	}
 
 	if len(c.PasswordCmd) > 0 {

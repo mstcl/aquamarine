@@ -15,7 +15,7 @@ type Writer struct {
 	Conn    *sql.DB
 }
 
-// NewWriter creates a new cache client with a writer
+// NewWriter creates a new cache client with a writer.
 func NewWriter() (*Writer, error) {
 	ctx := context.Background()
 
@@ -34,11 +34,13 @@ func NewWriter() (*Writer, error) {
 
 	if _, err := conn.Exec(readPragmas); err != nil {
 		conn.Close()
+
 		return nil, err
 	}
 
 	if _, err := conn.Exec(writePragmas); err != nil {
 		conn.Close()
+
 		return nil, err
 	}
 
@@ -59,7 +61,7 @@ func NewWriter() (*Writer, error) {
 	}, nil
 }
 
-// Close runs optimize then closes the database connection
+// Close runs optimize then closes the database connection.
 func (w *Writer) Close() error {
 	if _, err := w.Conn.Exec(`pragma optimize;`); err != nil {
 		w.Conn.Close()

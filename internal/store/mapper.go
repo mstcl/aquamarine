@@ -9,7 +9,7 @@ import (
 	"github.com/mstcl/aquamarine/internal/subsonic"
 )
 
-// Helper functions to convert Go types to sql.Null types
+// Helper functions to convert Go types to sql.Null types.
 func nullString(s string) sql.NullString {
 	return sql.NullString{String: s, Valid: s != ""}
 }
@@ -22,7 +22,7 @@ func nullBool(b bool) sql.NullBool {
 	return sql.NullBool{Bool: b, Valid: true}
 }
 
-// IncrementSyncID increments sync ID by one and returns the value
+// IncrementSyncID increments sync ID by one and returns the value.
 func (w *Writer) IncrementSyncID() (int64, error) {
 	ctx := context.Background()
 
@@ -38,7 +38,7 @@ func (w *Writer) IncrementSyncID() (int64, error) {
 	return syncID.Int64, nil
 }
 
-// UpsertArtist stores an artist in the index
+// UpsertArtist stores an artist in the index.
 func (w *Writer) UpsertArtist(artist subsonic.Artist, syncID int64) error {
 	ctx := context.Background()
 
@@ -55,23 +55,7 @@ func (w *Writer) UpsertArtist(artist subsonic.Artist, syncID int64) error {
 	return nil
 }
 
-// GetArtist retrieves an artist from the index with all its albums
-func (r *Reader) GetArtist(id string) (subsonic.Artist, error) {
-	ctx := context.Background()
-
-	row, err := r.Queries.GetArtist(ctx, id)
-	if err != nil {
-		return subsonic.Artist{}, err
-	}
-
-	return subsonic.Artist{
-		ID:         row.Artist.ID,
-		Name:       row.Artist.Name,
-		AlbumCount: int(row.Artist.AlbumCount),
-	}, nil
-}
-
-// GetArtists retrieves all artists from the index
+// GetArtists retrieves all artists from the index.
 func (r *Reader) GetArtists() ([]subsonic.Artist, error) {
 	ctx := context.Background()
 
@@ -92,7 +76,30 @@ func (r *Reader) GetArtists() ([]subsonic.Artist, error) {
 	return artists, nil
 }
 
-// UpsertAlbum stores an album in the index
+func (r *Reader) SearchArtists(query string) ([]subsonic.Artist, error) {
+	ctx := context.Background()
+
+	rows, err := r.Queries.SearchArtists(ctx, sql.NullString{
+		String: query,
+		Valid:  true,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	artists := make([]subsonic.Artist, len(rows))
+	for i, row := range rows {
+		artists[i] = subsonic.Artist{
+			ID:         row.Artist.ID,
+			Name:       row.Artist.Name,
+			AlbumCount: int(row.Artist.AlbumCount),
+		}
+	}
+
+	return artists, nil
+}
+
+// UpsertAlbum stores an album in the index.
 func (w *Writer) UpsertAlbum(album subsonic.Album, syncID int64) error {
 	ctx := context.Background()
 
@@ -113,19 +120,7 @@ func (w *Writer) UpsertAlbum(album subsonic.Album, syncID int64) error {
 	return nil
 }
 
-// GetAlbum retrieves an album from the index with all its songs
-func (r *Reader) GetAlbum(id string) (subsonic.Album, error) {
-	ctx := context.Background()
-
-	row, err := r.Queries.GetAlbum(ctx, id)
-	if err != nil {
-		return subsonic.Album{}, err
-	}
-
-	return toAlbum(row.Album, row.Artist), nil
-}
-
-// GetAlbums retrieves all albums from the index
+// GetAlbums retrieves all albums from the index.
 func (r *Reader) GetAlbums() ([]subsonic.Album, error) {
 	ctx := context.Background()
 
@@ -142,7 +137,7 @@ func (r *Reader) GetAlbums() ([]subsonic.Album, error) {
 	return albums, nil
 }
 
-// GetAlbumsByArtist retrieves all albums from the index
+// GetAlbumsByArtist retrieves all albums from the index.
 func (r *Reader) GetAlbumsByArtist(id string) ([]subsonic.Album, error) {
 	ctx := context.Background()
 
@@ -159,7 +154,27 @@ func (r *Reader) GetAlbumsByArtist(id string) ([]subsonic.Album, error) {
 	return albums, nil
 }
 
-// UpsertSong stores a song in the index
+// SearchAlbums retrieves all albums from the index based on query on artist name or album name.
+func (r *Reader) SearchAlbums(query string) ([]subsonic.Album, error) {
+	ctx := context.Background()
+
+	rows, err := r.Queries.SearchAlbums(ctx, sql.NullString{
+		String: query,
+		Valid:  true,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	albums := make([]subsonic.Album, len(rows))
+	for idx, row := range rows {
+		albums[idx] = toAlbum(row.Album, row.Artist)
+	}
+
+	return albums, nil
+}
+
+// UpsertSong stores a song in the index.
 func (w *Writer) UpsertSong(song subsonic.Song, syncID int64) error {
 	ctx := context.Background()
 
@@ -185,19 +200,7 @@ func (w *Writer) UpsertSong(song subsonic.Song, syncID int64) error {
 	return nil
 }
 
-// GetSong retrieves a song from the index
-func (r *Reader) GetSong(id string) (subsonic.Song, error) {
-	ctx := context.Background()
-
-	row, err := r.Queries.GetSong(ctx, id)
-	if err != nil {
-		return subsonic.Song{}, err
-	}
-
-	return toSong(row.Song, row.Album, row.Artist), nil
-}
-
-// GetSongs retrieves all songs from the index
+// GetSongs retrieves all songs from the index.
 func (r *Reader) GetSongs() ([]subsonic.Song, error) {
 	ctx := context.Background()
 
@@ -218,6 +221,25 @@ func (r *Reader) GetSongsByAlbum(id string) ([]subsonic.Song, error) {
 	ctx := context.Background()
 
 	rows, err := r.Queries.GetSongsByAlbum(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	songs := make([]subsonic.Song, len(rows))
+	for idx, row := range rows {
+		songs[idx] = toSong(row.Song, row.Album, row.Artist)
+	}
+
+	return songs, nil
+}
+
+func (r *Reader) SearchSongs(query string) ([]subsonic.Song, error) {
+	ctx := context.Background()
+
+	rows, err := r.Queries.SearchSongs(ctx, sql.NullString{
+		String: query,
+		Valid:  true,
+	})
 	if err != nil {
 		return nil, err
 	}

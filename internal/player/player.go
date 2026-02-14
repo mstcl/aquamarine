@@ -36,7 +36,7 @@ func (p *Player) SubmitSongsToMPV(urls []string) error {
 }
 
 func isMPVProcessRunning() bool {
-	cmd := exec.Command("pgrep", "-f", fmt.Sprintf("mpv.*--input-ipc-server=%s", socketPath))
+	cmd := exec.Command("pgrep", "-f", "mpv.*--input-ipc-server="+socketPath)
 
 	output, err := cmd.Output()
 	if err != nil {
@@ -48,7 +48,7 @@ func isMPVProcessRunning() bool {
 
 var errMPVNotRunning = errors.New("mpv process not running, are you playing anything?")
 
-// Monitor runs in a loop to track metadata for the aquamarine mpv process
+// Monitor runs in a loop to track metadata for the aquamarine mpv process.
 func Monitor() error {
 	if !isMPVProcessRunning() {
 		return errMPVNotRunning
