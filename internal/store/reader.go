@@ -15,7 +15,7 @@ type Reader struct {
 	Conn    *sql.DB
 }
 
-// NewReader creates a new cache client with a reader
+// NewReader creates a new cache client with a reader.
 func NewReader() (*Reader, error) {
 	ctx := context.Background()
 
@@ -35,6 +35,7 @@ func NewReader() (*Reader, error) {
 
 	if _, err := conn.Exec(readPragmas); err != nil {
 		conn.Close()
+
 		return nil, err
 	}
 
@@ -50,7 +51,7 @@ func NewReader() (*Reader, error) {
 	}, nil
 }
 
-// Close runs optimize then closes the database connection
+// Close runs optimize then closes the database connection.
 func (r *Reader) Close() error {
 	if _, err := r.Conn.Exec(`pragma optimize;`); err != nil {
 		r.Conn.Close()

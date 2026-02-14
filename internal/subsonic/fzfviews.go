@@ -61,12 +61,14 @@ func fzfWrapper(entries string, preview string, binds []Binding, args []string) 
 	headerStr := ""
 	for _, b := range binds {
 		headerStr = headerStr + BoldBlue + "<" + b.Key + ">" + Reset
+
 		headerStr += " " + b.Description + "\n"
 		if len(b.Action) > 0 {
 			bind := []string{"--bind", b.Key + ":" + b.Action}
 			args = append(args, bind...)
 		}
 	}
+
 	headerStr += "\n"
 	header := []string{"--header", headerStr}
 	args = append(args, header...)
@@ -91,7 +93,7 @@ func fzfWrapper(entries string, preview string, binds []Binding, args []string) 
 	if err := cmd.Run(); err != nil {
 		exitError, _ := err.(*exec.ExitError)
 		if exitError.ExitCode() != 130 {
-			return "", fmt.Errorf(stderr.String())
+			return "", fmt.Errorf("%s", stderr.String())
 		}
 	}
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/mstcl/aquamarine/internal/store"
@@ -30,6 +29,7 @@ func isSongID(s string) bool {
 	return len(s) > 3 && s[:3] == "tr-"
 }
 
+// artistsSubCmd returns artists or subset of artists by a search query.
 func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	r, err := store.NewReader()
 	if err != nil {
@@ -44,11 +44,11 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	query := cmd.StringArg("query")
+
 	var artists []subsonic.Artist
 
 	if len(query) != 0 {
-		Logger.Debug("searching for artist", slog.String("query", query))
-		// artists, err = c.SearchArtists(query)
+		artists, err = r.SearchArtists(query)
 	} else {
 		artists, err = r.GetArtists()
 	}
@@ -57,7 +57,7 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	if _, err := subsonic.ProcessArtists(artists, opts); err != nil {
+	if err := subsonic.ProcessArtists(artists, opts); err != nil {
 		return err
 	}
 
@@ -78,13 +78,14 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	query := cmd.StringArg("query")
+
 	var albums []subsonic.Album
 
 	if len(query) != 0 {
 		if isArtistID(query) {
 			albums, err = r.GetAlbumsByArtist(query)
 		} else {
-			// albums, err = c.SearchAlbums(query)
+			albums, err = r.SearchAlbums(query)
 		}
 	} else {
 		albums, err = r.GetAlbums()
@@ -94,7 +95,7 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	if _, err := subsonic.ProcessAlbums(albums, opts); err != nil {
+	if err := subsonic.ProcessAlbums(albums, opts); err != nil {
 		return err
 	}
 
@@ -115,13 +116,14 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	query := cmd.StringArg("query")
+
 	var songs []subsonic.Song
 
 	if len(query) != 0 {
 		if isAlbumID(query) {
 			songs, err = r.GetSongsByAlbum(query)
 		} else {
-			// songs, err = c.SearchSongs(query)
+			songs, err = r.SearchSongs(query)
 		}
 	} else {
 		songs, err = r.GetSongs()
@@ -131,7 +133,7 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	if _, err := subsonic.ProcessSongs(songs, opts); err != nil {
+	if err := subsonic.ProcessSongs(songs, opts); err != nil {
 		return err
 	}
 

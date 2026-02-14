@@ -17,7 +17,7 @@ type Client struct {
 	Host     string
 }
 
-// used for generating salt
+// used for generating salt.
 var letters = []rune("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
 func randSeq(n int) string {
@@ -25,6 +25,7 @@ func randSeq(n int) string {
 	for i := range b {
 		b[i] = letters[rand.Intn(len(letters))]
 	}
+
 	return string(b)
 }
 
@@ -38,7 +39,7 @@ func authToken(password string) (string, string) {
 }
 
 // defaultQuery returns GET query params filled in with some values present in
-// all queries
+// all queries.
 func defaultQuery(c *Client) url.Values {
 	query := url.Values{}
 	token, salt := authToken(c.Password)
@@ -65,7 +66,7 @@ func (c *Client) constructTrackURL(id string) string {
 	return url
 }
 
-// Get and unmarshal http response
+// Get and unmarshal http response.
 func (c *Client) sendGetRequest(requestURL string) (*Response, error) {
 	res, err := http.Get(requestURL)
 	if err != nil {
@@ -89,7 +90,7 @@ func (c *Client) sendGetRequest(requestURL string) (*Response, error) {
 	return &decodedBody, nil
 }
 
-// Ping the server
+// Ping the server.
 func (c *Client) Ping() (*Response, error) {
 	query := defaultQuery(c)
 	requestURL := c.Host + "/rest/ping" + "?" + query.Encode()
@@ -105,6 +106,7 @@ func (c *Client) Scrobble(id string) (err error) {
 
 	requestURL := c.Host + "/rest/scrobble" + "?" + query.Encode()
 	_, err = c.sendGetRequest(requestURL)
+
 	return err
 }
 
@@ -153,5 +155,6 @@ func (c *Client) GetAlbumSongs(
 	}
 
 	songs := res.SubsonicResponse.Album.Songs
+
 	return songs, nil
 }
