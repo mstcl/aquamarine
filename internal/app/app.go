@@ -74,7 +74,6 @@ func Start() error {
 							&cli.StringArg{Name: "query"},
 						},
 
-						Before: initClientBeforeHook,
 						Action: artistsSubCmd,
 					},
 					{
@@ -87,7 +86,6 @@ func Start() error {
 							&cli.StringArg{Name: "query"},
 						},
 
-						Before: initClientBeforeHook,
 						Action: albumsSubCmd,
 					},
 					{
@@ -100,7 +98,6 @@ func Start() error {
 							&cli.StringArg{Name: "query"},
 						},
 
-						Before: initClientBeforeHook,
 						Action: songsSubCmd,
 					},
 				},
@@ -108,7 +105,7 @@ func Start() error {
 			{
 				Name: "sync",
 
-				Before: initClientBeforeHook,
+				Before: initSubsonicClientBeforeHook,
 				Action: syncSubCmd,
 
 				UseShortOptionHandling: true,
@@ -118,7 +115,7 @@ func Start() error {
 				Usage:   "print server info (used to test connection)",
 				Aliases: []string{"p"},
 
-				Before: initClientBeforeHook,
+				Before: initSubsonicClientBeforeHook,
 				Action: pingSubCmd,
 			},
 		},
@@ -131,15 +128,15 @@ func Start() error {
 	return nil
 }
 
-func initClientBeforeHook(ctx context.Context, cmd *cli.Command) (context.Context, error) {
-	if err := initClient(ctx, cmd); err != nil {
+func initSubsonicClientBeforeHook(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+	if err := initSubsonicClient(ctx, cmd); err != nil {
 		return nil, err
 	}
 
 	return nil, nil
 }
 
-func initClient(_ context.Context, cmd *cli.Command) error {
+func initSubsonicClient(_ context.Context, cmd *cli.Command) error {
 	config, err := config.Parse(cmd.String("config"))
 	if err != nil {
 		return err
