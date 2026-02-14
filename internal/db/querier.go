@@ -24,6 +24,9 @@ type Querier interface {
 	PruneAlbums(ctx context.Context, syncID sql.NullInt64) error
 	PruneArtists(ctx context.Context, syncID sql.NullInt64) error
 	PruneSongs(ctx context.Context, syncID sql.NullInt64) error
+	SearchAlbums(ctx context.Context, query sql.NullString) ([]SearchAlbumsRow, error)
+	SearchArtists(ctx context.Context, query sql.NullString) ([]SearchArtistsRow, error)
+	SearchSongs(ctx context.Context, query sql.NullString) ([]SearchSongsRow, error)
 	UpsertAlbum(ctx context.Context, arg UpsertAlbumParams) error
 	UpsertArtist(ctx context.Context, arg UpsertArtistParams) error
 	UpsertSong(ctx context.Context, arg UpsertSongParams) error

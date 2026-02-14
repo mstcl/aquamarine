@@ -11,11 +11,29 @@ import (
 
 func tableColorConfig() *renderer.Colorized {
 	return renderer.NewColorized(renderer.ColorizedConfig{
-		Header:    renderer.Tint{FG: renderer.Colors{color.FgGreen, color.Bold}},
-		Column:    renderer.Tint{Columns: []renderer.Tint{{FG: renderer.Colors{color.FgRed}}}},
-		Border:    renderer.Tint{FG: renderer.Colors{color.FgHiBlack}},
+		Header: renderer.Tint{FG: renderer.Colors{color.FgRed, color.Bold}},
+		Column: renderer.Tint{
+			FG: renderer.Colors{color.FgHiWhite},
+			Columns: []renderer.Tint{
+				{}, // this is always an ID
+				{
+					FG: renderer.Colors{color.FgWhite, color.Bold},
+				}, // this is our album/artist/song name
+			},
+		},
 		Separator: renderer.Tint{FG: renderer.Colors{color.FgHiBlack}},
-		Settings:  tw.Settings{Separators: tw.Separators{BetweenRows: tw.On}},
+		Border:    renderer.Tint{FG: renderer.Colors{color.FgHiBlack}},
+		Settings: tw.Settings{
+			Separators: tw.Separators{
+				BetweenColumns: tw.Off,
+				BetweenRows:    tw.Off,
+			},
+			Lines: tw.Lines{
+				ShowFooterLine: tw.On,
+				ShowTop:        tw.Off,
+			},
+		},
+		Borders: tw.BorderNone,
 	})
 }
 
@@ -27,7 +45,10 @@ func newTable() *tablewriter.Table {
 			Row: tw.CellConfig{
 				Formatting:   tw.CellFormatting{AutoWrap: tw.WrapNormal},
 				Alignment:    tw.CellAlignment{Global: tw.AlignLeft},
-				ColMaxWidths: tw.CellWidth{Global: TableColWidth},
+				ColMaxWidths: tw.CellWidth{Global: 40},
+			},
+			Footer: tw.CellConfig{
+				Alignment: tw.CellAlignment{Global: tw.AlignRight},
 			},
 		}),
 	)

@@ -3,7 +3,6 @@ package subsonic
 import (
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -25,84 +24,91 @@ type FormatOptions struct {
 	Color       bool
 }
 
-func ProcessArtists(artists []Artist, opts *FormatOptions) (string, error) {
-	text := []string{}
+func ProcessArtists(artists []Artist, opts *FormatOptions) error {
+	if len(artists) == 0 {
+		fmt.Println("No results!")
+
+		return nil
+	}
+
 	rows := [][]string{
-		{"ID", "Name", "# Albums"},
+		{"Name", "Albums", "Tracks"},
 	}
 
 	for _, i := range artists {
-		s := []string{i.ID, i.Name, strconv.Itoa(i.AlbumCount)}
+		s := []string{i.Name, strconv.Itoa(i.AlbumCount), strconv.Itoa(i.SongCount)}
 		rows = append(rows, s)
-		text = append(text, strings.Join(s, "\t"))
 	}
 
-	// Non-interactive
-	if !opts.Interactive {
-		table := newTable()
-		table.Header(rows[0])
-		table.Bulk(rows[1:])
-		table.Render()
+	table := newTable()
+	table.Header(rows[0])
+	table.Bulk(rows[1:])
+	table.Footer([]string{"", "Total", strconv.Itoa(len(rows) - 1)})
 
-		return "", nil
-	}
+	table.Render()
 
-	// Interactive
-	fzfInput := strings.Join(text, "\n")
-
-	return fzfArtistsView(fzfInput)
+	return nil
 }
 
-func ProcessAlbums(albums []Album, opts *FormatOptions) (string, error) {
-	text := []string{}
+func ProcessAlbums(albums []Album, opts *FormatOptions) error {
+	if len(albums) == 0 {
+		fmt.Println("No results!")
+
+		return nil
+	}
+
 	rows := [][]string{
-		{"ID", "Name", "Artist", "Year", "Genre", "# Songs", "Duration"},
+		{"Year", "Name", "Artist", "Genre", "Duration"},
 	}
 
 	for _, i := range albums {
 		s := []string{
-			i.ID, i.Name, i.ParentName, strconv.Itoa(i.Year), i.Genre,
-			strconv.Itoa(i.SongCount), fmt.Sprint(time.Duration(i.Duration * int(time.Second))),
+			strconv.Itoa(i.Year), i.Name, i.ParentName, i.Genre,
+			fmt.Sprint(time.Duration(i.Duration * int(time.Second))),
 		}
 		rows = append(rows, s)
-		text = append(text, strings.Join(s, "\t"))
 	}
 
-	// Non-interactive
-	if !opts.Interactive {
-		table := newTable()
-		table.Header(rows[0])
-		table.Bulk(rows[1:])
-		table.Render()
+	table := newTable()
+	table.Header(rows[0])
+	table.Bulk(rows[1:])
+	table.Footer([]string{
+		"", "", "", "", "", "Total", strconv.Itoa(len(rows) - 1),
+	})
 
-		return "", nil
-	}
+	table.Render()
 
-	// Interactive
-	fzfInput := strings.Join(text, "\n")
-
-	return fzfAlbumsView(fzfInput)
+	return nil
 }
 
-func ProcessSongs(songs []Song, opts *FormatOptions) (string, error) {
-	text := []string{}
+func ProcessSongs(songs []Song, opts *FormatOptions) error {
+	if len(songs) == 0 {
+		fmt.Println("No results!")
+
+		return nil
+	}
+
 	rows := [][]string{
 		{
-			"ID",
-			"Track",
+			"#",
 			"Title",
-			"Album",
 			"Artist",
-			"Disc",
-			"Suffix",
-			"Bitrate",
+			"Album",
 			"Duration",
-			"Size",
+			"Bitrate",
+			"Format",
 		},
 	}
 
 	for _, i := range songs {
-		track := strconv.Itoa(i.Track)
+		var track string
+
+		if i.DiscNumber > 1 {
+			track = fmt.Sprintf("%d-%d", i.Track, i.DiscNumber)
+		} else {
+			track = strconv.Itoa(i.Track)
+		}
+
 		title := i.Title
 
 		if opts.Color && opts.Interactive {
@@ -110,30 +116,32 @@ func ProcessSongs(songs []Song, opts *FormatOptions) (string, error) {
 		}
 
 		s := []string{
-			i.ID, track, title, i.ParentName, i.ArtistName,
-			strconv.Itoa(i.DiscNumber),
-			i.Suffix,
-			strconv.Itoa(i.BitRate) + "Kbps",
+			track, title, i.ArtistName, i.ParentName,
 			fmt.Sprint(time.Duration(i.Duration * int(time.Second))),
-			strconv.Itoa(i.Size%1024%1024) + "MB",
+			strconv.Itoa(i.BitRate) + "Kbps",
+			i.Suffix,
 		}
 
 		rows = append(rows, s)
-		text = append(text, strings.Join(s, "\t"))
 	}
 
-	// Non-interactive
-	if !opts.Interactive {
-		table := newTable()
-		table.Header(rows[0])
-		table.Bulk(rows[1:])
-		table.Render()
+	table := newTable()
+	table.Header(rows[0])
+	table.Bulk(rows[1:])
+	table.Footer([]string{
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		strconv.Itoa(len(rows) - 1),
+	})
 
-		return "", nil
-	}
+	table.Render()
 
-	// Interactive
-	fzfInput := strings.Join(text, "\n")
-
-	return fzfSongsView(fzfInput)
+	return nil
 }

@@ -64,6 +64,7 @@ type Artist struct {
 	Name       string  `json:"name"`       // UTF-8 name
 	Albums     []Album `json:"album"`      // Albums
 	AlbumCount int     `json:"albumCount"` // Number of albums
+	SongCount  int     `json:"-"`
 }
 
 type Index struct {
