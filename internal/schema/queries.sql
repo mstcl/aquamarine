@@ -11,8 +11,14 @@ where id = ?
 ;
 
 -- name: GetArtists :many
-select sqlc.embed(artists)
+select
+	sqlc.embed(artists),
+	COUNT(songs.id) AS song_count
 from artists
+left join albums on albums.parent = artists.id
+left join songs on songs.parent = albums.id
+group by artists.id, artists.name, artists.album_count
+order by artists.name asc
 ;
 
 -- name: UpsertArtist :exec
@@ -27,31 +33,31 @@ set name = excluded.name,
 
 -- name: GetAlbum :one
 select
-	sqlc.embed(al),
-    ar.name as artist
-from albums al
-join artists ar on al.parent = ar.id
-where al.id = ?
+	sqlc.embed(albums),
+    artists.name as artist
+from albums
+join artists on albums.parent = artists.id
+where albums.id = ?
 limit 1
 ;
 
 -- name: GetAlbums :many
 select
-	sqlc.embed(al),
-    ar.name AS artist
-from albums al
-join artists ar on al.parent = ar.id
-order by al.name
+	sqlc.embed(albums),
+    artists.name AS artist
+from albums
+join artists on albums.parent = artists.id
+order by albums.name
 ;
 
 -- name: GetAlbumsByArtist :many
 select
-	sqlc.embed(al),
-    ar.name AS artist
-from albums al
-join artists ar on al.parent = ar.id
-where al.parent = ?
-order by al.name
+	sqlc.embed(albums),
+    artists.name AS artist
+from albums
+join artists on albums.parent = artists.id
+where albums.parent = ?
+order by albums.name
 ;
 
 -- name: UpsertAlbum :exec
@@ -72,37 +78,37 @@ set name = excluded.name,
 
 -- name: GetSong :one
 select
-    sqlc.embed(s),
-    ar.name as artist,
-    al.name as album
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where s.id = ?
+    sqlc.embed(songs),
+    artists.name as artist,
+    albums.name as album
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where songs.id = ?
 limit 1
 ;
 
 -- name: GetSongs :many
 select
-    sqlc.embed(s),
-    ar.name as artist,
-    al.name as album
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-order by s.title
+    sqlc.embed(songs),
+    artists.name as artist,
+    albums.name as album
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+order by songs.title
 ;
 
 -- name: GetSongsByAlbum :many
 select
-    sqlc.embed(s),
-    ar.name as artist,
-    al.name as album
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where s.parent = ?
-order by s.title
+    sqlc.embed(songs),
+    artists.name as artist,
+    albums.name as album
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where songs.parent = ?
+order by songs.title
 ;
 
 -- name: UpsertSong :exec
@@ -125,13 +131,13 @@ set suffix = excluded.suffix,
 
 -- name: GetSongsByArtist :many
 select
-    sqlc.embed(s),
-    al.name as album_name,
-    ar.name as artist_name
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where ar.id = ?
+    sqlc.embed(songs),
+    albums.name as album_name,
+    artists.name as artist_name
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where artists.id = ?
 ;
 
 -- name: PruneArtists :exec
@@ -142,3 +148,55 @@ delete from albums where sync_id < ?;
 
 -- name: PruneSongs :exec
 delete from songs where sync_id < ?;
+
+-- name: SearchArtists :many
+select
+	sqlc.embed(artists),
+	COUNT(songs.id) AS song_count
+from artists
+left join albums on albums.parent = artists.id
+left join songs on songs.parent = albums.id
+where artists.name like '%' || :query || '%'
+group by artists.id, artists.name, artists.album_count
+order by artists.name asc
+;
+
+-- name: SearchAlbums :many
+select
+    sqlc.embed(albums),
+    artists.name as artist
+from albums
+join artists on albums.parent = artists.id
+where (albums.name like '%' || :query || '%')
+   or (artists.name like '%' || :query || '%')
+order by
+    case
+        when albums.name like ?1 || '%' then 0
+        when artists.name like ?1 || '%' then 1
+        when albums.name like '%' || ?1 || '%' then 2
+        else 3
+    end,
+    albums.name asc
+;
+
+-- name: SearchSongs :many
+select
+    sqlc.embed(songs),
+    albums.name as album,
+    artists.name as artist
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where (songs.title like '%' || :query || '%')
+   or (albums.name like '%' || :query || '%')
+   or (artists.name like '%' || :query || '%')
+order by
+    case
+        when songs.title like ?1 || '%' then 0
+        when albums.name like ?1 || '%' then 1
+        when artists.name like ?1 || '%' then 2
+        else 3
+    end,
+    songs.track asc,
+    songs.title asc
+;

@@ -70,6 +70,7 @@ func (r *Reader) GetArtists() ([]subsonic.Artist, error) {
 			ID:         row.Artist.ID,
 			Name:       row.Artist.Name,
 			AlbumCount: int(row.Artist.AlbumCount),
+			SongCount:  int(row.SongCount),
 		}
 	}
 
@@ -93,6 +94,7 @@ func (r *Reader) SearchArtists(query string) ([]subsonic.Artist, error) {
 			ID:         row.Artist.ID,
 			Name:       row.Artist.Name,
 			AlbumCount: int(row.Artist.AlbumCount),
+			SongCount:  int(row.SongCount),
 		}
 	}
 

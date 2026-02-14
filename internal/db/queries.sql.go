@@ -14,11 +14,11 @@ const getAlbum = `-- name: GetAlbum :one
 ;
 
 select
-	al.id, al.sync_id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.created_at, al.updated_at,
-    ar.name as artist
-from albums al
-join artists ar on al.parent = ar.id
-where al.id = ?
+	albums.id, albums.sync_id, albums.parent, albums.name, albums.genre, albums.year, albums.song_count, albums.duration, albums.created_at, albums.updated_at,
+    artists.name as artist
+from albums
+join artists on albums.parent = artists.id
+where albums.id = ?
 limit 1
 `
 
@@ -50,11 +50,11 @@ const getAlbums = `-- name: GetAlbums :many
 ;
 
 select
-	al.id, al.sync_id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.created_at, al.updated_at,
-    ar.name AS artist
-from albums al
-join artists ar on al.parent = ar.id
-order by al.name
+	albums.id, albums.sync_id, albums.parent, albums.name, albums.genre, albums.year, albums.song_count, albums.duration, albums.created_at, albums.updated_at,
+    artists.name AS artist
+from albums
+join artists on albums.parent = artists.id
+order by albums.name
 `
 
 type GetAlbumsRow struct {
@@ -101,12 +101,12 @@ const getAlbumsByArtist = `-- name: GetAlbumsByArtist :many
 ;
 
 select
-	al.id, al.sync_id, al.parent, al.name, al.genre, al.year, al.song_count, al.duration, al.created_at, al.updated_at,
-    ar.name AS artist
-from albums al
-join artists ar on al.parent = ar.id
-where al.parent = ?
-order by al.name
+	albums.id, albums.sync_id, albums.parent, albums.name, albums.genre, albums.year, albums.song_count, albums.duration, albums.created_at, albums.updated_at,
+    artists.name AS artist
+from albums
+join artists on albums.parent = artists.id
+where albums.parent = ?
+order by albums.name
 `
 
 type GetAlbumsByArtistRow struct {
@@ -176,12 +176,19 @@ func (q *Queries) GetArtist(ctx context.Context, id string) (GetArtistRow, error
 const getArtists = `-- name: GetArtists :many
 ;
 
-select artists.id, artists.sync_id, artists.name, artists.album_count, artists.created_at, artists.updated_at
+select
+	artists.id, artists.sync_id, artists.name, artists.album_count, artists.created_at, artists.updated_at,
+	COUNT(songs.id) AS song_count
 from artists
+left join albums on albums.parent = artists.id
+left join songs on songs.parent = albums.id
+group by artists.id, artists.name, artists.album_count
+order by artists.name asc
 `
 
 type GetArtistsRow struct {
-	Artist Artist
+	Artist    Artist
+	SongCount int64
 }
 
 func (q *Queries) GetArtists(ctx context.Context) ([]GetArtistsRow, error) {
@@ -200,6 +207,7 @@ func (q *Queries) GetArtists(ctx context.Context) ([]GetArtistsRow, error) {
 			&i.Artist.AlbumCount,
 			&i.Artist.CreatedAt,
 			&i.Artist.UpdatedAt,
+			&i.SongCount,
 		); err != nil {
 			return nil, err
 		}
@@ -219,13 +227,13 @@ const getSong = `-- name: GetSong :one
 
 
 select
-    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
-    ar.name as artist,
-    al.name as album
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where s.id = ?
+    songs.id, songs.sync_id, songs.suffix, songs.title, songs.parent, songs.type, songs.track, songs.disc_number, songs.bit_rate, songs.duration, songs.size, songs.is_dir, songs.created_at, songs.updated_at,
+    artists.name as artist,
+    albums.name as album
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where songs.id = ?
 limit 1
 `
 
@@ -264,13 +272,13 @@ const getSongs = `-- name: GetSongs :many
 ;
 
 select
-    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
-    ar.name as artist,
-    al.name as album
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-order by s.title
+    songs.id, songs.sync_id, songs.suffix, songs.title, songs.parent, songs.type, songs.track, songs.disc_number, songs.bit_rate, songs.duration, songs.size, songs.is_dir, songs.created_at, songs.updated_at,
+    artists.name as artist,
+    albums.name as album
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+order by songs.title
 `
 
 type GetSongsRow struct {
@@ -323,14 +331,14 @@ const getSongsByAlbum = `-- name: GetSongsByAlbum :many
 ;
 
 select
-    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
-    ar.name as artist,
-    al.name as album
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where s.parent = ?
-order by s.title
+    songs.id, songs.sync_id, songs.suffix, songs.title, songs.parent, songs.type, songs.track, songs.disc_number, songs.bit_rate, songs.duration, songs.size, songs.is_dir, songs.created_at, songs.updated_at,
+    artists.name as artist,
+    albums.name as album
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where songs.parent = ?
+order by songs.title
 `
 
 type GetSongsByAlbumRow struct {
@@ -383,13 +391,13 @@ const getSongsByArtist = `-- name: GetSongsByArtist :many
 ;
 
 select
-    s.id, s.sync_id, s.suffix, s.title, s.parent, s.type, s.track, s.disc_number, s.bit_rate, s.duration, s.size, s.is_dir, s.created_at, s.updated_at,
-    al.name as album_name,
-    ar.name as artist_name
-from songs s
-join albums al on s.parent = al.id
-join artists ar on al.parent = ar.id
-where ar.id = ?
+    songs.id, songs.sync_id, songs.suffix, songs.title, songs.parent, songs.type, songs.track, songs.disc_number, songs.bit_rate, songs.duration, songs.size, songs.is_dir, songs.created_at, songs.updated_at,
+    albums.name as album_name,
+    artists.name as artist_name
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where artists.id = ?
 `
 
 type GetSongsByArtistRow struct {
@@ -479,6 +487,184 @@ delete from songs where sync_id < ?
 func (q *Queries) PruneSongs(ctx context.Context, syncID sql.NullInt64) error {
 	_, err := q.db.ExecContext(ctx, pruneSongs, syncID)
 	return err
+}
+
+const searchAlbums = `-- name: SearchAlbums :many
+;
+
+select
+    albums.id, albums.sync_id, albums.parent, albums.name, albums.genre, albums.year, albums.song_count, albums.duration, albums.created_at, albums.updated_at,
+    artists.name as artist
+from albums
+join artists on albums.parent = artists.id
+where (albums.name like '%' || ?1 || '%')
+   or (artists.name like '%' || ?1 || '%')
+order by
+    case
+        when albums.name like ?1 || '%' then 0
+        when artists.name like ?1 || '%' then 1
+        when albums.name like '%' || ?1 || '%' then 2
+        else 3
+    end,
+    albums.name asc
+`
+
+type SearchAlbumsRow struct {
+	Album  Album
+	Artist string
+}
+
+func (q *Queries) SearchAlbums(ctx context.Context, query sql.NullString) ([]SearchAlbumsRow, error) {
+	rows, err := q.db.QueryContext(ctx, searchAlbums, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchAlbumsRow
+	for rows.Next() {
+		var i SearchAlbumsRow
+		if err := rows.Scan(
+			&i.Album.ID,
+			&i.Album.SyncID,
+			&i.Album.Parent,
+			&i.Album.Name,
+			&i.Album.Genre,
+			&i.Album.Year,
+			&i.Album.SongCount,
+			&i.Album.Duration,
+			&i.Album.CreatedAt,
+			&i.Album.UpdatedAt,
+			&i.Artist,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchArtists = `-- name: SearchArtists :many
+select
+	artists.id, artists.sync_id, artists.name, artists.album_count, artists.created_at, artists.updated_at,
+	COUNT(songs.id) AS song_count
+from artists
+left join albums on albums.parent = artists.id
+left join songs on songs.parent = albums.id
+where artists.name like '%' || ?1 || '%'
+group by artists.id, artists.name, artists.album_count
+order by artists.name asc
+`
+
+type SearchArtistsRow struct {
+	Artist    Artist
+	SongCount int64
+}
+
+func (q *Queries) SearchArtists(ctx context.Context, query sql.NullString) ([]SearchArtistsRow, error) {
+	rows, err := q.db.QueryContext(ctx, searchArtists, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchArtistsRow
+	for rows.Next() {
+		var i SearchArtistsRow
+		if err := rows.Scan(
+			&i.Artist.ID,
+			&i.Artist.SyncID,
+			&i.Artist.Name,
+			&i.Artist.AlbumCount,
+			&i.Artist.CreatedAt,
+			&i.Artist.UpdatedAt,
+			&i.SongCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchSongs = `-- name: SearchSongs :many
+;
+
+select
+    songs.id, songs.sync_id, songs.suffix, songs.title, songs.parent, songs.type, songs.track, songs.disc_number, songs.bit_rate, songs.duration, songs.size, songs.is_dir, songs.created_at, songs.updated_at,
+    albums.name as album,
+    artists.name as artist
+from songs
+join albums on songs.parent = albums.id
+join artists on albums.parent = artists.id
+where (songs.title like '%' || ?1 || '%')
+   or (albums.name like '%' || ?1 || '%')
+   or (artists.name like '%' || ?1 || '%')
+order by
+    case
+        when songs.title like ?1 || '%' then 0
+        when albums.name like ?1 || '%' then 1
+        when artists.name like ?1 || '%' then 2
+        else 3
+    end,
+    songs.track asc,
+    songs.title asc
+`
+
+type SearchSongsRow struct {
+	Song   Song
+	Album  string
+	Artist string
+}
+
+func (q *Queries) SearchSongs(ctx context.Context, query sql.NullString) ([]SearchSongsRow, error) {
+	rows, err := q.db.QueryContext(ctx, searchSongs, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchSongsRow
+	for rows.Next() {
+		var i SearchSongsRow
+		if err := rows.Scan(
+			&i.Song.ID,
+			&i.Song.SyncID,
+			&i.Song.Suffix,
+			&i.Song.Title,
+			&i.Song.Parent,
+			&i.Song.Type,
+			&i.Song.Track,
+			&i.Song.DiscNumber,
+			&i.Song.BitRate,
+			&i.Song.Duration,
+			&i.Song.Size,
+			&i.Song.IsDir,
+			&i.Song.CreatedAt,
+			&i.Song.UpdatedAt,
+			&i.Album,
+			&i.Artist,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const upsertAlbum = `-- name: UpsertAlbum :exec
