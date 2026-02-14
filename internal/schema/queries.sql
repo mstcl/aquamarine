@@ -191,12 +191,8 @@ where (songs.title like '%' || :query || '%')
    or (albums.name like '%' || :query || '%')
    or (artists.name like '%' || :query || '%')
 order by
-    case
-        when songs.title like ?1 || '%' then 0
-        when albums.name like ?1 || '%' then 1
-        when artists.name like ?1 || '%' then 2
-        else 3
-    end,
+    artists.name asc,
+    albums.name asc,
     songs.track asc,
     songs.title asc
 ;
