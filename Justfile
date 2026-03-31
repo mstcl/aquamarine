@@ -2,7 +2,7 @@ export CGO_ENABLED := "0"
 
 # build locally
 build: tidy sqlc
-	go build -gcflags "-l" -ldflags "-w -s" ./cmd/aquamarine
+	go build -ldflags "-w -s" ./cmd/aquamarine
 
 # run golangci-lint
 lint:
@@ -17,7 +17,7 @@ sqlc:
 
 # install to user path
 install: tidy build
-	go install -gcflags "-l" -ldflags "-w -s" ./cmd/aquamarine
+	go install -ldflags "-w -s" ./cmd/aquamarine
 
 # run go test
 test:
