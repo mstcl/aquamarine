@@ -5,44 +5,26 @@ package player
 import (
 	"fmt"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/mstcl/aquamarine/internal/paths"
 )
 
 // pidFileName is the pidfile of the monitor daemon, relative to the cache
 // directory.
 const pidFileName = "monitor.pid"
 
-// cacheDir returns the aquamarine cache directory.
-func cacheDir() (string, error) {
-	u, err := user.Current()
-	if err != nil {
-		return "", fmt.Errorf("resolving user: %w", err)
-	}
-
-	return filepath.Join(u.HomeDir, ".cache", "aquamarine"), nil
-}
-
-// pidFilePath returns the path of the monitor pidfile.
-func pidFilePath() (string, error) {
-	dir, err := cacheDir()
-	if err != nil {
-		return "", err
-	}
-
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", fmt.Errorf("creating cache directory: %w", err)
-	}
-
-	return filepath.Join(dir, pidFileName), nil
+// pidFilepath returns the path of the monitor pidfile.
+func pidFilepath() (string, error) {
+	return paths.CachePath(pidFileName)
 }
 
 // writePID records the current process pid in the pidfile.
 func writePID() error {
-	path, err := pidFilePath()
+	path, err := pidFilepath()
 	if err != nil {
 		return err
 	}
@@ -52,7 +34,7 @@ func writePID() error {
 
 // clearPID removes the pidfile, e.g. when the monitor exits.
 func clearPID() {
-	if path, err := pidFilePath(); err == nil {
+	if path, err := pidFilepath(); err == nil {
 		_ = os.Remove(path)
 	}
 }
@@ -60,7 +42,7 @@ func clearPID() {
 // readPID returns the pid recorded in the pidfile, or an error when it is
 // missing or malformed.
 func readPID() (int, error) {
-	path, err := pidFilePath()
+	path, err := pidFilepath()
 	if err != nil {
 		return 0, err
 	}

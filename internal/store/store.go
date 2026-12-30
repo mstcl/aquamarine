@@ -1,18 +1,17 @@
-// Package store TODO
+// Package store caches the Subsonic library in a local sqlite database.
 package store
 
 import (
-	"os/user"
-	"path/filepath"
+	"github.com/mstcl/aquamarine/internal/paths"
 )
 
-var (
-	Schema   string
-	u, _     = user.Current()
-	h        = u.HomeDir
-	Dir, _   = filepath.Abs(filepath.Join(h, ".cache", "aquamarine"))
-	filename = filepath.Join(Dir, "cache.db")
-)
+// Schema is the database schema, injected at startup (sqlc generated).
+var Schema string
+
+// filepath returns the path of the sqlite cache database.
+func filepath() (string, error) {
+	return paths.CachePath("cache.db")
+}
 
 // DB tuning as per https://phiresky.github.io/blog/2020/sqlite-performance-tuning/
 

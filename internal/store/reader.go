@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 
 	"github.com/mstcl/aquamarine/internal/db"
 	_ "modernc.org/sqlite"
@@ -19,12 +18,13 @@ type Reader struct {
 func NewReader() (*Reader, error) {
 	ctx := context.Background()
 
-	if err := os.MkdirAll(Dir, 0o755); err != nil {
-		return nil, fmt.Errorf("failed to create cache directory: %w", err)
+	dbPath, err := filepath()
+	if err != nil {
+		return nil, err
 	}
 
 	// reader
-	conn, err := sql.Open("sqlite", filename)
+	conn, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
