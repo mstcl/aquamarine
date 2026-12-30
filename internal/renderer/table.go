@@ -12,7 +12,7 @@ import (
 	"github.com/olekukonko/tablewriter"
 	"github.com/olekukonko/tablewriter/tw"
 
-	"github.com/mstcl/aquamarine/internal/subsonic"
+	"github.com/mstcl/aquamarine/v2/internal/subsonic"
 )
 
 func tableColorConfig() *twrenderer.Colorized {

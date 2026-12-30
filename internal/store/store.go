@@ -2,7 +2,7 @@
 package store
 
 import (
-	"github.com/mstcl/aquamarine/internal/paths"
+	"github.com/mstcl/aquamarine/v2/internal/paths"
 )
 
 // Schema is the database schema, injected at startup (sqlc generated).

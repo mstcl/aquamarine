@@ -1,8 +1,8 @@
 package store
 
 import (
-	"github.com/mstcl/aquamarine/internal/db"
-	"github.com/mstcl/aquamarine/internal/subsonic"
+	"github.com/mstcl/aquamarine/v2/internal/db"
+	"github.com/mstcl/aquamarine/v2/internal/subsonic"
 )
 
 func toAlbum(album db.Album, artist string) subsonic.Album {

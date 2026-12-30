@@ -18,12 +18,12 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/mstcl/aquamarine"
-	"github.com/mstcl/aquamarine/internal/app"
-	"github.com/mstcl/aquamarine/internal/logging"
-	"github.com/mstcl/aquamarine/internal/player"
-	"github.com/mstcl/aquamarine/internal/store"
-	"github.com/mstcl/aquamarine/internal/subsonic"
+	"github.com/mstcl/aquamarine/v2"
+	"github.com/mstcl/aquamarine/v2/internal/app"
+	"github.com/mstcl/aquamarine/v2/internal/logging"
+	"github.com/mstcl/aquamarine/v2/internal/player"
+	"github.com/mstcl/aquamarine/v2/internal/store"
+	"github.com/mstcl/aquamarine/v2/internal/subsonic"
 )
 
 func main() {

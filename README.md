@@ -1,18 +1,14 @@
 # aquamarine
 
-A minimal Subsonic CLI utility
+A minimal headless Subsonic CLI player
 
-## What it does
+## Features
 
-- Query a Subsonic library for artists, albums, and tracks. Queue tracks and albums to a detached headless [mpv](https://mpv.io/) instance.
-- Scrobble tracks and albums (manually).
-- Allow easy integration with [fzf](https://github.com/junegunn/fzf) (see [Usage](#usage)).
-
-## What it doesn't do
-
-- Act as a background daemon or music player.
-- Provide an interactive interface for browsing.
-- Scrobble tracks automatically.
+- Browse a Subsonic library by artists / albums / tracks.
+- Queue tracks to a detached headless [mpv](https://mpv.io/) instance.
+- Run a background daemon to scrobble tracks as they are played.
+- Easy integration with [fzf](https://github.com/junegunn/fzf) (see [Usage](#usage)).
+- Expose simple playback controls if you don't have playerctl or mpris set up.
 
 ## Configuration
 
@@ -58,27 +54,12 @@ album displays the tracks, which you can individually queue by accepting them
 
 `aquamarine scrobble <album/track ID>`
 
+### Media controls
+
+`aquamarine media [toggle|next|prev|stop|kill]`
+
 ## Integration with playerctl
 
 With [mpv-mpris](https://github.com/hoyon/mpv-mpris), we can use
 [playerctl](https://github.com/altdesktop/playerctl) to play/pause, go to next
 track or previous track, stop the queue, query song metadata, etc.
-
-## Why
-
-Most Subsonic daemons and music player out there expect you to have their stuff
-running in a terminal or as a graphical process; this is unnecessarily
-interactive if you listen to music in the background while doing other things
-and just want to occasionally queue the next album and scrobble the previous
-one, and you don't care for unnecessary resource usage beyond a barebones
-player.
-
-Existing tools can solve this problem (mpv, fzf, mpv-mpris, playerctl). For
-once, mpv can output audio "headless", fzf can turn long lists into a fast,
-interactive, fuzzy searcher, and the rest gives you the ability to play/pause,
-etc.
-
-By marrying these tools together, aquamarine provides a more interactive
-experience than manually inputting/dragging the URLs into MPV, and a less
-interactive experience than having a full blown daemon sitting somewhere on
-your desktop.

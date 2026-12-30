@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mstcl/aquamarine/internal/db"
-	"github.com/mstcl/aquamarine/internal/subsonic"
+	"github.com/mstcl/aquamarine/v2/internal/db"
+	"github.com/mstcl/aquamarine/v2/internal/subsonic"
 )
 
 // Helper functions to convert Go types to sql.Null types.

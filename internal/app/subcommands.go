@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mstcl/aquamarine/internal/player"
-	"github.com/mstcl/aquamarine/internal/renderer"
-	"github.com/mstcl/aquamarine/internal/store"
-	"github.com/mstcl/aquamarine/internal/subsonic"
+	"github.com/mstcl/aquamarine/v2/internal/player"
+	"github.com/mstcl/aquamarine/v2/internal/renderer"
+	"github.com/mstcl/aquamarine/v2/internal/store"
+	"github.com/mstcl/aquamarine/v2/internal/subsonic"
 	"github.com/urfave/cli/v3"
 )
 
