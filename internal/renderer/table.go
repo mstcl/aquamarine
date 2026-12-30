@@ -68,6 +68,7 @@ type FormatOptions struct {
 	DisplayJSON bool
 	Interactive bool
 	Color       bool
+	ShowID      bool
 }
 
 func FormatArtistsForCLI(artists []subsonic.Artist, opts *FormatOptions) error {
@@ -84,6 +85,12 @@ func FormatArtistsForCLI(artists []subsonic.Artist, opts *FormatOptions) error {
 	for _, i := range artists {
 		s := []string{i.Name, strconv.Itoa(i.AlbumCount), strconv.Itoa(i.SongCount)}
 		rows = append(rows, s)
+	}
+
+	if opts.ShowID {
+		rows = prependIDColumn(rows, func(idx int) string {
+			return artists[idx].ID
+		})
 	}
 
 	table := newTable()
@@ -113,6 +120,12 @@ func FormatAlbumsForCLI(albums []subsonic.Album, opts *FormatOptions) error {
 			fmt.Sprint(time.Duration(i.Duration * int(time.Second))),
 		}
 		rows = append(rows, s)
+	}
+
+	if opts.ShowID {
+		rows = prependIDColumn(rows, func(idx int) string {
+			return albums[idx].ID
+		})
 	}
 
 	table := newTable()
@@ -171,6 +184,12 @@ func FormatSongsForCLI(songs []subsonic.Song, opts *FormatOptions) error {
 		rows = append(rows, s)
 	}
 
+	if opts.ShowID {
+		rows = prependIDColumn(rows, func(idx int) string {
+			return songs[idx].ID
+		})
+	}
+
 	table := newTable()
 	table.Header(rows[0])
 	table.Bulk(rows[1:])
@@ -190,4 +209,22 @@ func FormatSongsForCLI(songs []subsonic.Song, opts *FormatOptions) error {
 	table.Render()
 
 	return nil
+}
+
+// prependIDColumn inserts an "ID" header and the id returned by get for
+// each data row (row 0 is the header).
+func prependIDColumn(rows [][]string, get func(int) string) [][]string {
+	out := make([][]string, 0, len(rows))
+
+	for idx, row := range rows {
+		if idx == 0 {
+			out = append(out, append([]string{"ID"}, row...))
+
+			continue
+		}
+
+		out = append(out, append([]string{get(idx - 1)}, row...))
+	}
+
+	return out
 }

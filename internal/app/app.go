@@ -51,6 +51,14 @@ func ConfigFlag() *cli.StringFlag {
 	}
 }
 
+func IDFlag() *cli.BoolFlag {
+	return &cli.BoolFlag{
+		Name:     "id",
+		Usage:    "prepend the artist/album/track id column",
+		Category: "output",
+	}
+}
+
 func Start() error {
 	cmd := &cli.Command{
 		Name:  "aquamarine",
@@ -74,6 +82,7 @@ func Start() error {
 							&cli.StringArg{Name: "query"},
 						},
 
+						Flags:  []cli.Flag{IDFlag()},
 						Action: artistsSubCmd,
 					},
 					{
@@ -86,6 +95,7 @@ func Start() error {
 							&cli.StringArg{Name: "query"},
 						},
 
+						Flags:  []cli.Flag{IDFlag()},
 						Action: albumsSubCmd,
 					},
 					{
@@ -98,6 +108,7 @@ func Start() error {
 							&cli.StringArg{Name: "query"},
 						},
 
+						Flags:  []cli.Flag{IDFlag()},
 						Action: songsSubCmd,
 					},
 				},
