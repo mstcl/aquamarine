@@ -1,6 +1,6 @@
 # aquamarine
 
-A minimal headless Subsonic CLI player
+A tiny headless Subsonic CLI player.
 
 ## Features
 
@@ -56,7 +56,7 @@ album displays the tracks, which you can individually queue by accepting them
 
 ### Media controls
 
-`aquamarine media [toggle|next|prev|stop|kill]`
+`aquamarine media [toggle|next|prev|stop|kill|now]`
 
 ## Integration with playerctl
 
