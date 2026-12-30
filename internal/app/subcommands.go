@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mstcl/aquamarine/internal/renderer"
 	"github.com/mstcl/aquamarine/internal/store"
 	"github.com/mstcl/aquamarine/internal/subsonic"
 	"github.com/urfave/cli/v3"
@@ -37,7 +38,7 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 	defer r.Conn.Close()
 
-	opts := &subsonic.FormatOptions{
+	opts := &renderer.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
 		Color:       false,
 		Interactive: false,
@@ -57,7 +58,7 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	if err := subsonic.ProcessArtists(artists, opts); err != nil {
+	if err := renderer.FormatArtistsForCLI(artists, opts); err != nil {
 		return err
 	}
 
@@ -71,7 +72,7 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 	defer r.Conn.Close()
 
-	opts := &subsonic.FormatOptions{
+	opts := &renderer.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
 		Color:       false,
 		Interactive: false,
@@ -95,7 +96,7 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	if err := subsonic.ProcessAlbums(albums, opts); err != nil {
+	if err := renderer.FormatAlbumsForCLI(albums, opts); err != nil {
 		return err
 	}
 
@@ -109,7 +110,7 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 	defer r.Conn.Close()
 
-	opts := &subsonic.FormatOptions{
+	opts := &renderer.FormatOptions{
 		DisplayJSON: cmd.Bool("json"),
 		Color:       false,
 		Interactive: false,
@@ -133,7 +134,7 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	if err := subsonic.ProcessSongs(songs, opts); err != nil {
+	if err := renderer.FormatSongsForCLI(songs, opts); err != nil {
 		return err
 	}
 

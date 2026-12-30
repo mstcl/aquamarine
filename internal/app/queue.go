@@ -6,8 +6,9 @@ import (
 	"strings"
 
 	"github.com/mstcl/aquamarine/internal/player"
+	"github.com/mstcl/aquamarine/internal/renderer"
 	"github.com/mstcl/aquamarine/internal/store"
-	"github.com/mstcl/aquamarine/internal/subsonic"
+
 	"github.com/urfave/cli/v3"
 )
 
@@ -37,7 +38,7 @@ func interactiveQueue() ([]string, error) {
 		return nil, err
 	}
 
-	albumOut, err := subsonic.FzfAlbumsView(subsonic.FormatAlbumsForFzf(albums))
+	albumOut, err := renderer.FzfAlbumsView(renderer.FormatAlbumsForFzf(albums))
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +52,7 @@ func interactiveQueue() ([]string, error) {
 		return nil, err
 	}
 
-	songOut, err := subsonic.FzfSongsView(subsonic.FormatSongsForFzf(songs))
+	songOut, err := renderer.FzfSongsView(renderer.FormatSongsForFzf(songs))
 	if err != nil {
 		return nil, err
 	}

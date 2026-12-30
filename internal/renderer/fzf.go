@@ -1,4 +1,5 @@
-package subsonic
+// Package renderer formats library data for the CLI tables and fzf views.
+package renderer
 
 import (
 	"bytes"
@@ -6,6 +7,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/mstcl/aquamarine/internal/subsonic"
 )
 
 var topLabel string = "Subsonic music library"
@@ -314,7 +317,7 @@ func songsColumnHeaders() string {
 // FormatAlbumsForFzf formats albums as tab-separated fzf entries, where the
 // first field is the album id, the second is the visible row, and the rest
 // are hidden fields used by the preview.
-func FormatAlbumsForFzf(albums []Album) string {
+func FormatAlbumsForFzf(albums []subsonic.Album) string {
 	var sb strings.Builder
 
 	for _, a := range albums {
@@ -346,7 +349,7 @@ func FormatAlbumsForFzf(albums []Album) string {
 // FormatSongsForFzf formats songs as tab-separated fzf entries, where the
 // first field is the song id, the second is the visible row, and the rest
 // are hidden fields used by the preview.
-func FormatSongsForFzf(songs []Song) string {
+func FormatSongsForFzf(songs []subsonic.Song) string {
 	var sb strings.Builder
 
 	for _, s := range songs {
