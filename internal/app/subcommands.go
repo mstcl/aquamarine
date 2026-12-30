@@ -43,6 +43,7 @@ func artistsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		DisplayJSON: cmd.Bool("json"),
 		Color:       false,
 		Interactive: false,
+		ShowID:      cmd.Bool("id"),
 	}
 
 	query := cmd.StringArg("query")
@@ -77,6 +78,7 @@ func albumsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		DisplayJSON: cmd.Bool("json"),
 		Color:       false,
 		Interactive: false,
+		ShowID:      cmd.Bool("id"),
 	}
 
 	query := cmd.StringArg("query")
@@ -115,6 +117,7 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 		DisplayJSON: cmd.Bool("json"),
 		Color:       false,
 		Interactive: false,
+		ShowID:      cmd.Bool("id"),
 	}
 
 	query := cmd.StringArg("query")
