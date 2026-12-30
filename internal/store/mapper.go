@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/mstcl/aquamarine/internal/db"
 	"github.com/mstcl/aquamarine/internal/subsonic"
@@ -252,6 +253,46 @@ func (r *Reader) SearchSongs(query string) ([]subsonic.Song, error) {
 	}
 
 	return songs, nil
+}
+
+// GetSong retrieves a single song (with its album and artist names) from
+// the index.
+func (r *Reader) GetSong(id string) (subsonic.Song, error) {
+	ctx := context.Background()
+
+	row, err := r.Queries.GetSong(ctx, id)
+	if err != nil {
+		return subsonic.Song{}, fmt.Errorf("failed to get song %s: %w", id, err)
+	}
+
+	song := toSong(row.Song, row.Album, row.Artist)
+
+	if row.Genre.Valid {
+		song.Genre = row.Genre.String
+	}
+
+	if row.Year.Valid {
+		song.Year = int(row.Year.Int64)
+	}
+
+	return song, nil
+}
+
+// GetLastSyncTime returns the time of the most recent library sync, or a
+// zero time when the cache is empty.
+func (r *Reader) GetLastSyncTime() (time.Time, error) {
+	ctx := context.Background()
+
+	row, err := r.Queries.GetLastSyncTime(ctx)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("failed to get last sync time: %w", err)
+	}
+
+	if !row.Valid {
+		return time.Time{}, nil
+	}
+
+	return row.Time, nil
 }
 
 func (w *Writer) Prune(syncID int64) error {

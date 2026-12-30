@@ -15,6 +15,7 @@ type Querier interface {
 	GetAlbumsByArtist(ctx context.Context, parent string) ([]GetAlbumsByArtistRow, error)
 	GetArtist(ctx context.Context, id string) (GetArtistRow, error)
 	GetArtists(ctx context.Context) ([]GetArtistsRow, error)
+	GetLastSyncTime(ctx context.Context) (sql.NullTime, error)
 	// :: songs
 	GetSong(ctx context.Context, id string) (GetSongRow, error)
 	GetSongs(ctx context.Context) ([]GetSongsRow, error)

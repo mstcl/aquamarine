@@ -222,6 +222,22 @@ func (q *Queries) GetArtists(ctx context.Context) ([]GetArtistsRow, error) {
 	return items, nil
 }
 
+const getLastSyncTime = `-- name: GetLastSyncTime :one
+;
+
+select updated_at as last_sync
+from songs
+order by updated_at desc
+limit 1
+`
+
+func (q *Queries) GetLastSyncTime(ctx context.Context) (sql.NullTime, error) {
+	row := q.db.QueryRowContext(ctx, getLastSyncTime)
+	var last_sync sql.NullTime
+	err := row.Scan(&last_sync)
+	return last_sync, err
+}
+
 const getSong = `-- name: GetSong :one
 ;
 
@@ -229,7 +245,9 @@ const getSong = `-- name: GetSong :one
 select
     songs.id, songs.sync_id, songs.suffix, songs.title, songs.parent, songs.type, songs.track, songs.disc_number, songs.bit_rate, songs.duration, songs.size, songs.is_dir, songs.created_at, songs.updated_at,
     artists.name as artist,
-    albums.name as album
+    albums.name as album,
+    albums.genre as genre,
+    albums.year as year
 from songs
 join albums on songs.parent = albums.id
 join artists on albums.parent = artists.id
@@ -241,6 +259,8 @@ type GetSongRow struct {
 	Song   Song
 	Artist string
 	Album  string
+	Genre  sql.NullString
+	Year   sql.NullInt64
 }
 
 // :: songs
@@ -264,6 +284,8 @@ func (q *Queries) GetSong(ctx context.Context, id string) (GetSongRow, error) {
 		&i.Song.UpdatedAt,
 		&i.Artist,
 		&i.Album,
+		&i.Genre,
+		&i.Year,
 	)
 	return i, err
 }

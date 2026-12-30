@@ -124,8 +124,9 @@ func Start() error {
 				Action: queueSubCmd,
 			},
 			{
-				Name:  "ping",
-				Usage: "print server info (used to test connection)",
+				Name:    "status",
+				Aliases: []string{"st"},
+				Usage:   "server status, cache freshness, and player liveness",
 
 				Before: initSubsonicClientBeforeHook,
 				Action: pingSubCmd,

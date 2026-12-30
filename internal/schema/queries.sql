@@ -80,11 +80,20 @@ set name = excluded.name,
 select
     sqlc.embed(songs),
     artists.name as artist,
-    albums.name as album
+    albums.name as album,
+    albums.genre as genre,
+    albums.year as year
 from songs
 join albums on songs.parent = albums.id
 join artists on albums.parent = artists.id
 where songs.id = ?
+limit 1
+;
+
+-- name: GetLastSyncTime :one
+select updated_at as last_sync
+from songs
+order by updated_at desc
 limit 1
 ;
 
