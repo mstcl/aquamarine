@@ -137,7 +137,7 @@ func ProcessSongs(songs []Song, opts *FormatOptions) error {
 		"",
 		"",
 		"",
-		"",
+		"Total",
 		strconv.Itoa(len(rows) - 1),
 	})
 
