@@ -14,6 +14,79 @@ import (
 	"github.com/mstcl/mpv"
 )
 
+// PlaybackSnapshot is a snapshot of what the headless mpv instance is
+// doing.
+type PlaybackSnapshot struct {
+	SongID   string
+	Path     string
+	Paused   bool
+	Idle     bool
+	Position float64
+	Duration float64
+}
+
+// GetPlaybackSnapshot returns a snapshot of the current playback state taken
+// over the mpv IPC socket.
+func GetPlaybackSnapshot() (*PlaybackSnapshot, error) {
+	c, err := dialMPV()
+	if err != nil {
+		return nil, err
+	}
+
+	s := &PlaybackSnapshot{}
+
+	if res, err := c.Exec("get_property", "path"); err == nil && res != nil {
+		if path, ok := res.Data.(string); ok {
+			// The IPC returns strings JSON-encoded; strip the quotes.
+			path = strings.Trim(path, `"`)
+
+			s.Path = path
+			s.SongID = SongIDFromStreamURL(path)
+		}
+	}
+
+	if paused, err := c.Pause(); err == nil {
+		s.Paused = paused
+	}
+
+	if res, err := c.Exec("get_property", "idle-active"); err == nil && res != nil {
+		if idle, ok := res.Data.(bool); ok {
+			s.Idle = idle
+		}
+	}
+
+	if pos, err := c.Position(); err == nil {
+		s.Position = pos
+	}
+
+	if dur, err := c.Duration(); err == nil {
+		s.Duration = dur
+	}
+
+	return s, nil
+}
+
+// MPVRunning reports whether the headless mpv instance is alive.
+func MPVRunning() bool {
+	return isMPVProcessRunning()
+}
+
+// MonitorRunning reports whether the scrobbling monitor daemon is alive,
+// via its pidfile.
+func MonitorRunning() bool {
+	return isMonitorRunning()
+}
+
+// MonitorPID returns the pid of the running monitor, or 0.
+func MonitorPID() int {
+	return runningMonitorPID()
+}
+
+// SocketPath returns the path of the mpv IPC socket.
+func SocketPath() string {
+	return socketPath
+}
+
 // TogglePause pauses playback if playing, and resumes if paused.
 func TogglePause() error {
 	c, err := dialMPV()

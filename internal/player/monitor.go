@@ -227,6 +227,11 @@ func songIDFromStreamURL(streamURL string) string {
 	return u.Query().Get("id")
 }
 
+// SongIDFromStreamURL extracts the Subsonic song id from a stream url.
+func SongIDFromStreamURL(streamURL string) string {
+	return songIDFromStreamURL(streamURL)
+}
+
 // observedProperties maps property-change event ids to property names.
 var observedProperties = map[int]string{
 	propTimePos:    "time-pos",

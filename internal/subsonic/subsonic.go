@@ -35,6 +35,10 @@ type Song struct {
 	Duration   int    `json:"duration"` // In seconds
 	Size       int    `json:"size"`     // In bytes
 	IsDir      bool   `json:"isDir"`    // Important to know we can stream this
+
+	// Album metadata, only populated from the cache (not the API).
+	Genre string `json:"-"`
+	Year  int    `json:"-"`
 }
 
 type Album struct {

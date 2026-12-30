@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mstcl/aquamarine/internal/player"
 	"github.com/mstcl/aquamarine/internal/renderer"
 	"github.com/mstcl/aquamarine/internal/store"
 	"github.com/mstcl/aquamarine/internal/subsonic"
@@ -141,6 +142,10 @@ func songsSubCmd(ctx context.Context, cmd *cli.Command) error {
 	return nil
 }
 
+// maxCacheAge is how old the library cache may get before status suggests
+// a resync.
+const maxCacheAge = 7 * 24 * time.Hour
+
 func pingSubCmd(ctx context.Context, cmd *cli.Command) error {
 	resp, err := Client.Ping()
 	if err != nil {
@@ -148,13 +153,69 @@ func pingSubCmd(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	fmt.Println()
+	fmt.Println("Subsonic connection")
 	fmt.Printf("· Status: %s\n", resp.SubsonicResponse.Status)
 	fmt.Printf("· User: %s\n", Client.Username)
 	fmt.Printf("· Server: %s\n", resp.SubsonicResponse.Type)
 	fmt.Printf("· Server Version: %s\n", resp.SubsonicResponse.Version)
 	fmt.Printf("· API Version: %s\n", resp.SubsonicResponse.ServerVersion)
 
+	fmt.Println()
+	fmt.Println("Process")
+
+	mpvAlive := player.MPVRunning()
+	fmt.Printf("· mpv: %s", aliveStr(mpvAlive))
+
+	if mpvAlive {
+		fmt.Printf(" (socket %s)\n", player.SocketPath())
+	} else {
+		fmt.Println()
+	}
+
+	fmt.Printf("· monitor: %s", aliveStr(player.MonitorRunning()))
+	if pid := player.MonitorPID(); pid != 0 {
+		fmt.Printf(" (pid %d)\n", pid)
+	} else {
+		fmt.Println()
+	}
+
+	fmt.Println()
+	fmt.Println("Local cache")
+
+	r, err := store.NewReader()
+	if err != nil {
+		return err
+	}
+	defer r.Conn.Close()
+
+	lastSync, err := r.GetLastSyncTime()
+	if err != nil {
+		return err
+	}
+
+	if lastSync.IsZero() {
+		fmt.Println("· Status: empty (never synced)")
+		fmt.Println("  Run `aquamarine sync` to build the library cache.")
+	} else {
+		age := time.Since(lastSync).Round(time.Second)
+		fmt.Printf("· Status: %s old (last synced at %s)\n",
+			age, lastSync.Format("2006-01-02 15:04"))
+
+		if age > maxCacheAge {
+			fmt.Println("  Cache is over a week old — consider running `aquamarine sync`.")
+		}
+	}
+
 	return nil
+}
+
+// aliveStr renders a liveness state as "alive"/"down".
+func aliveStr(alive bool) string {
+	if alive {
+		return "running"
+	}
+
+	return "not running"
 }
 
 func syncSubCmd(ctx context.Context, cmd *cli.Command) error {
