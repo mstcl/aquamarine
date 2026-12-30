@@ -23,9 +23,6 @@ const (
 	propPath
 )
 
-// minScrobbleDuration is the shortest track worth scrobbling, in seconds.
-const minScrobbleDuration = 30.0
-
 // maxScrobbleThreshold caps the half-duration threshold, in seconds.
 const maxScrobbleThreshold = 240.0
 
@@ -46,15 +43,14 @@ type scrobbler struct {
 }
 
 // threshold returns the elapsed seconds after which the current track
-// should be scrobbled, or false when the track is not worth scrobbling.
+// should be scrobbled. Tracks of unknown duration are scrobbled after
+// maxScrobbleThreshold.
 func (s *scrobbler) threshold() (float64, bool) {
-	if s.state.Duration < minScrobbleDuration {
-		return 0, false
+	if s.state.Duration <= 0 {
+		return maxScrobbleThreshold, true
 	}
 
-	half := s.state.Duration / 2
-
-	return min(half, maxScrobbleThreshold), true
+	return min(s.state.Duration/2, maxScrobbleThreshold), true
 }
 
 // scrobble submits the current track if the scrobble threshold has been
@@ -72,7 +68,7 @@ func (s *scrobbler) scrobble() {
 		return
 	}
 
-	if err := s.client.Scrobble(s.state.SongID); err != nil {
+	if err := s.client.Scrobble(s.state.SongID, true); err != nil {
 		Logger.Warn("scrobble failed", slog.String("error", err.Error()))
 	} else {
 		Logger.Info(
@@ -111,6 +107,20 @@ func (s *scrobbler) setPaused(paused bool) {
 	s.state.Paused = paused
 }
 
+// setNowPlaying sends a "now playing" notification for the current track so
+// scrobble services can display what is currently playing.
+func (s *scrobbler) setNowPlaying() {
+	if s.state.SongID == "" || s.state.Scrobbled {
+		return
+	}
+
+	if err := s.client.Scrobble(s.state.SongID, false); err != nil {
+		Logger.Warn("now playing failed", slog.String("error", err.Error()))
+	} else {
+		Logger.Info("now playing", slog.String("id", s.state.SongID))
+	}
+}
+
 // setPath maps the stream url mpv is playing back to a song id, resetting
 // the state when the track changes.
 func (s *scrobbler) setPath(streamURL string) {
@@ -128,7 +138,9 @@ func (s *scrobbler) setPath(streamURL string) {
 
 	s.state = TrackState{SongID: id}
 
-	Logger.Debug("now tracking track", slog.String("id", id))
+	Logger.Debug("now following track", slog.String("id", id))
+
+	s.setNowPlaying()
 }
 
 // reset clears the state, e.g. when playback stops or the queue drains.
