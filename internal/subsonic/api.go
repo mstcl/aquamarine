@@ -110,6 +110,28 @@ func (c *Client) Scrobble(id string) (err error) {
 	return err
 }
 
+// GetTrackURLs resolves an id into stream urls.
+//
+// The id is either an album (`al-...`) whose songs are all expanded, or a
+// single track (`tr-...`).
+func (c *Client) GetTrackURLs(id string) ([]string, error) {
+	if len(id) > 3 && id[:3] == "al-" {
+		songs, err := c.GetAlbumSongs(id)
+		if err != nil {
+			return nil, fmt.Errorf("getting album songs: %w", err)
+		}
+
+		urls := make([]string, 0, len(songs))
+		for _, s := range songs {
+			urls = append(urls, c.constructTrackURL(s.ID))
+		}
+
+		return urls, nil
+	}
+
+	return []string{c.constructTrackURL(id)}, nil
+}
+
 func (c *Client) GetLibraryArtists() ([]Artist, error) {
 	query := defaultQuery(c)
 	requestURL := c.Host + "/rest/getArtists" + "?" + query.Encode()

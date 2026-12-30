@@ -111,6 +111,19 @@ func Start() error {
 				UseShortOptionHandling: true,
 			},
 			{
+				Name:      "queue",
+				Aliases:   []string{"q"},
+				Usage:     "queue an album or track to mpv (interactive picker if no id)",
+				ArgsUsage: "[al-<album id> | tr-<track id>]",
+
+				Arguments: []cli.Argument{
+					&cli.StringArg{Name: "id"},
+				},
+
+				Before: initSubsonicClientBeforeHook,
+				Action: queueSubCmd,
+			},
+			{
 				Name:    "ping",
 				Usage:   "print server info (used to test connection)",
 				Aliases: []string{"p"},

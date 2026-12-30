@@ -108,7 +108,10 @@ from songs
 join albums on songs.parent = albums.id
 join artists on albums.parent = artists.id
 where songs.parent = ?
-order by songs.title
+order by
+    songs.disc_number asc,
+    songs.track asc,
+    songs.title asc
 ;
 
 -- name: UpsertSong :exec
