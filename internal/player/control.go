@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"regexp"
+	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/mstcl/mpv"
@@ -49,6 +49,49 @@ func SkipBackward() error {
 	return c.PlaylistPrevious()
 }
 
+// Stop stops playback and clears the queue. mpv keeps running with its
+// IPC socket, ready for the next queue.
+func Stop() error {
+	c, err := dialMPV()
+	if err != nil {
+		return err
+	}
+
+	if _, err := c.Exec("stop"); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// Kill terminates the scrobbling monitor and the headless mpv instance,
+// removing the IPC socket along with the process.
+func Kill() error {
+	if pid := runningMonitorPID(); pid != 0 {
+		if err := syscall.Kill(pid, syscall.SIGTERM); err == nil {
+			Logger.Debug("terminated monitor", slog.Int("pid", pid))
+		}
+	}
+
+	if isMPVProcessRunning() {
+		// Ask mpv to quit gracefully; this also removes the socket.
+		if c, err := dialMPV(); err == nil {
+			_, _ = c.Exec("quit")
+		}
+	}
+
+	// Anything still standing gets signalled directly.
+	terminateMatching("mpv.*--input-ipc-server=" + socketPath)
+
+	// mpv removes its socket on clean exit, but don't leave a stale file
+	// behind if it didn't get the chance.
+	_ = os.Remove(socketPath)
+
+	clearPID()
+
+	return nil
+}
+
 // dialMPV checks mpv is running and connects to its socket.
 func dialMPV() (*mpv.Client, error) {
 	if !isMPVProcessRunning() {
@@ -68,16 +111,9 @@ func dialMPV() (*mpv.Client, error) {
 }
 
 // isMonitorRunning reports whether a scrobbling monitor process is already
-// running for this binary.
+// running, via its pidfile.
 func isMonitorRunning() bool {
-	self, err := os.Executable()
-	if err != nil {
-		return false
-	}
-
-	pattern := regexp.QuoteMeta(filepath.Base(self)) + " monitor$"
-
-	return pgrepMatches(pattern)
+	return runningMonitorPID() != 0
 }
 
 // EnsureMonitor spawns the scrobbling monitor as a detached background
@@ -110,14 +146,36 @@ func EnsureMonitor() error {
 	return nil
 }
 
-// pgrepMatches reports whether pgrep -f finds a process matching pattern.
-func pgrepMatches(pattern string) bool {
+// pgrepPIDs returns the pids of processes matching the pgrep pattern.
+func pgrepPIDs(pattern string) []int {
+	if pattern == "" {
+		return nil
+	}
+
 	cmd := exec.Command("pgrep", "-f", pattern)
 
 	output, err := cmd.Output()
 	if err != nil {
-		return false
+		return nil
 	}
 
-	return len(output) > 0
+	var pids []int
+
+	for _, field := range strings.Fields(string(output)) {
+		pid, err := strconv.Atoi(field)
+		if err == nil {
+			pids = append(pids, pid)
+		}
+	}
+
+	return pids
+}
+
+// terminateMatching sends SIGTERM to all processes matching the pattern.
+func terminateMatching(pattern string) {
+	for _, pid := range pgrepPIDs(pattern) {
+		if err := syscall.Kill(pid, syscall.SIGTERM); err == nil {
+			Logger.Debug("terminated process", slog.Int("pid", pid))
+		}
+	}
 }
