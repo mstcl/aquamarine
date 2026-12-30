@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 type Client struct {
@@ -98,11 +99,13 @@ func (c *Client) Ping() (*Response, error) {
 	return c.sendGetRequest(requestURL)
 }
 
-// Scrobble sends a scrobble submission, where the id is a track id
-// https://www.subsonic.org/pages/api.jsp#scrobble
-func (c *Client) Scrobble(id string) (err error) {
+// Scrobble sends a scrobble, where the id is a track id, and whether to submit it
+// or not (if not it's like a "now playing")
+// ref: https://www.subsonic.org/pages/api.jsp#scrobble
+func (c *Client) Scrobble(id string, submission bool) (err error) {
 	query := defaultQuery(c)
 	query.Set("id", id)
+	query.Set("submission", strconv.FormatBool(submission))
 
 	requestURL := c.Host + "/rest/scrobble" + "?" + query.Encode()
 	_, err = c.sendGetRequest(requestURL)
