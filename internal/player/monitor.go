@@ -284,6 +284,12 @@ func RunMonitor(client *subsonic.Client) error {
 		return errMPVNotRunning
 	}
 
+	if err := writePID(); err != nil {
+		return err
+	}
+
+	defer clearPID()
+
 	if err := waitForSocket(socketPath); err != nil {
 		return err
 	}

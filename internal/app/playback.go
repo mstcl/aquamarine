@@ -27,6 +27,16 @@ func prevSubCmd(ctx context.Context, cmd *cli.Command) error {
 	return player.SkipBackward()
 }
 
+// stopSubCmd stops playback and clears the queue, keeping mpv alive.
+func stopSubCmd(ctx context.Context, cmd *cli.Command) error {
+	return player.Stop()
+}
+
+// killSubCmd kills the scrobbling daemon and the headless mpv instance.
+func killSubCmd(ctx context.Context, cmd *cli.Command) error {
+	return player.Kill()
+}
+
 // playbackCmds returns playback control commands for the CLI.
 func playbackCmds() []*cli.Command {
 	return []*cli.Command{
@@ -56,6 +66,18 @@ func playbackCmds() []*cli.Command {
 			Usage: "skip to the previous track",
 
 			Action: prevSubCmd,
+		},
+		{
+			Name:  "stop",
+			Usage: "stop playback and clear the queue (mpv keeps running)",
+
+			Action: stopSubCmd,
+		},
+		{
+			Name:  "kill",
+			Usage: "kill the scrobbling daemon and the headless mpv instance",
+
+			Action: killSubCmd,
 		},
 	}
 }
