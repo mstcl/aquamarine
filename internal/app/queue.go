@@ -89,5 +89,9 @@ func queueSubCmd(ctx context.Context, cmd *cli.Command) error {
 		urls = append(urls, u...)
 	}
 
-	return player.Queue(urls)
+	if err := player.Queue(urls); err != nil {
+		return err
+	}
+
+	return player.EnsureMonitor()
 }

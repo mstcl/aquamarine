@@ -3,7 +3,6 @@ module github.com/mstcl/aquamarine
 go 1.24.0
 
 require (
-	github.com/blang/mpv v0.0.0-20160810175505-d56d7352e068
 	github.com/fatih/color v1.15.0
 	github.com/lmittmann/tint v1.1.2
 	github.com/olekukonko/tablewriter v1.1.2
@@ -20,6 +19,7 @@ require (
 	github.com/mattn/go-colorable v0.1.13 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/mattn/go-runewidth v0.0.19 // indirect
+	github.com/mstcl/mpv v0.0.0
 	github.com/ncruces/go-strftime v0.1.9 // indirect
 	github.com/olekukonko/cat v0.0.0-20250911104152-50322a0618f6 // indirect
 	github.com/olekukonko/errors v1.1.0 // indirect
