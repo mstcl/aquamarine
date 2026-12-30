@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/mstcl/aquamarine/internal/db"
+	"github.com/mstcl/aquamarine/v2/internal/db"
 	_ "modernc.org/sqlite"
 )
 

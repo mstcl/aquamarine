@@ -8,8 +8,8 @@ import (
 	"os/user"
 	"path/filepath"
 
-	"github.com/mstcl/aquamarine/internal/config"
-	"github.com/mstcl/aquamarine/internal/subsonic"
+	"github.com/mstcl/aquamarine/v2/internal/config"
+	"github.com/mstcl/aquamarine/v2/internal/subsonic"
 	"github.com/urfave/cli/v3"
 )
 

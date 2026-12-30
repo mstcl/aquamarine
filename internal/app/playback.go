@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mstcl/aquamarine/internal/player"
-	"github.com/mstcl/aquamarine/internal/store"
+	"github.com/mstcl/aquamarine/v2/internal/player"
+	"github.com/mstcl/aquamarine/v2/internal/store"
 	"github.com/urfave/cli/v3"
 )
 

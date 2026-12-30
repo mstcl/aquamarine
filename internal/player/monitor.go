@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mstcl/aquamarine/internal/subsonic"
+	"github.com/mstcl/aquamarine/v2/internal/subsonic"
 	"github.com/mstcl/mpv"
 )
 

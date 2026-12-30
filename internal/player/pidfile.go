@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/mstcl/aquamarine/internal/paths"
+	"github.com/mstcl/aquamarine/v2/internal/paths"
 )
 
 // pidFileName is the pidfile of the monitor daemon, relative to the cache
