@@ -1,21 +1,67 @@
-package subsonic
+package renderer
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"time"
+
+	twrenderer "github.com/olekukonko/tablewriter/renderer"
+
+	"github.com/fatih/color"
+	"github.com/olekukonko/tablewriter"
+	"github.com/olekukonko/tablewriter/tw"
+
+	"github.com/mstcl/aquamarine/internal/subsonic"
 )
+
+func tableColorConfig() *twrenderer.Colorized {
+	return twrenderer.NewColorized(twrenderer.ColorizedConfig{
+		Header: twrenderer.Tint{FG: twrenderer.Colors{color.FgRed, color.Bold}},
+		Column: twrenderer.Tint{
+			FG: twrenderer.Colors{color.FgHiWhite},
+			Columns: []twrenderer.Tint{
+				{}, // this is always an ID
+				{
+					FG: twrenderer.Colors{color.FgWhite, color.Bold},
+				}, // this is our album/artist/song name
+			},
+		},
+		Separator: twrenderer.Tint{FG: twrenderer.Colors{color.FgHiBlack}},
+		Border:    twrenderer.Tint{FG: twrenderer.Colors{color.FgHiBlack}},
+		Settings: tw.Settings{
+			Separators: tw.Separators{
+				BetweenColumns: tw.Off,
+				BetweenRows:    tw.Off,
+			},
+			Lines: tw.Lines{
+				ShowFooterLine: tw.On,
+				ShowTop:        tw.Off,
+			},
+		},
+		Borders: tw.BorderNone,
+	})
+}
+
+func newTable() *tablewriter.Table {
+	return tablewriter.NewTable(
+		os.Stdout,
+		tablewriter.WithRenderer(tableColorConfig()),
+		tablewriter.WithConfig(tablewriter.Config{
+			Row: tw.CellConfig{
+				Formatting:   tw.CellFormatting{AutoWrap: tw.WrapNormal},
+				Alignment:    tw.CellAlignment{Global: tw.AlignLeft},
+				ColMaxWidths: tw.CellWidth{Global: 40},
+			},
+			Footer: tw.CellConfig{
+				Alignment: tw.CellAlignment{Global: tw.AlignRight},
+			},
+		}),
+	)
+}
 
 const (
 	TableColWidth = 25
-	Escape        = "\033["
-	Regular       = "0;"
-	Bold          = "1;"
-	BoldYellow    = Escape + Bold + "33m"
-	Red           = Escape + Regular + "31m"
-	BoldBlue      = Escape + Bold + "34m"
-	BrightWhite   = Escape + Regular + "97m"
-	Reset         = Escape + Regular + "0m"
 )
 
 type FormatOptions struct {
@@ -24,7 +70,7 @@ type FormatOptions struct {
 	Color       bool
 }
 
-func ProcessArtists(artists []Artist, opts *FormatOptions) error {
+func FormatArtistsForCLI(artists []subsonic.Artist, opts *FormatOptions) error {
 	if len(artists) == 0 {
 		fmt.Println("No results!")
 
@@ -50,7 +96,7 @@ func ProcessArtists(artists []Artist, opts *FormatOptions) error {
 	return nil
 }
 
-func ProcessAlbums(albums []Album, opts *FormatOptions) error {
+func FormatAlbumsForCLI(albums []subsonic.Album, opts *FormatOptions) error {
 	if len(albums) == 0 {
 		fmt.Println("No results!")
 
@@ -81,7 +127,7 @@ func ProcessAlbums(albums []Album, opts *FormatOptions) error {
 	return nil
 }
 
-func ProcessSongs(songs []Song, opts *FormatOptions) error {
+func FormatSongsForCLI(songs []subsonic.Song, opts *FormatOptions) error {
 	if len(songs) == 0 {
 		fmt.Println("No results!")
 
