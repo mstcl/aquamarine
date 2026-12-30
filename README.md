@@ -41,22 +41,22 @@ Show all subcommands and their flags:
 
 `aquamarine [subcommand] -h`
 
-### Scrobble
-
-`aquamarine scrobble <album/track ID>`
-
 ### Queue
 
-`aquamarine  queue <album/track ID>`
+`aquamarine queue <album/track ID>`
 
 ### Interactive
 
-`aquamarine interactive`
+`aquamarine queue`
 
 This allows you to select an artist and display their albums, the latter you
 can queue with `ctrl-a` and scrobble with `ctrl-s`. Alternative selecting an
 album displays the tracks, which you can individually queue by accepting them
 (`enter`) or scrobble with `ctrl-s`.
+
+### Scrobble albums/tracks manually
+
+`aquamarine scrobble <album/track ID>`
 
 ## Integration with playerctl
 
