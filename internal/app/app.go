@@ -124,9 +124,8 @@ func Start() error {
 				Action: queueSubCmd,
 			},
 			{
-				Name:    "ping",
-				Usage:   "print server info (used to test connection)",
-				Aliases: []string{"p"},
+				Name:  "ping",
+				Usage: "print server info (used to test connection)",
 
 				Before: initSubsonicClientBeforeHook,
 				Action: pingSubCmd,
@@ -157,7 +156,15 @@ func initSubsonicClient(_ context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	Logger.Debug("configuration parsed", slog.Any("config", config))
+	Logger.Debug(
+		"configuration parsed",
+		slog.Group(
+			"config",
+			slog.String("username", config.Username),
+			slog.String("password", "*****"),
+			slog.String("host", config.Host),
+		),
+	)
 
 	Client = &subsonic.Client{
 		Username: config.Username,
