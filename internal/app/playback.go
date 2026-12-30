@@ -50,20 +50,22 @@ func playbackCmds() []*cli.Command {
 		},
 		{
 			Name:    "pause",
-			Aliases: []string{"pp"},
-			Usage:   "toggle pause on the headless mpv instance",
+			Aliases: []string{"t"},
+			Usage:   "toggle play/pause on the headless mpv instance",
 
 			Action: pauseSubCmd,
 		},
 		{
-			Name:  "next",
-			Usage: "skip to the next track",
+			Name:    "next",
+			Aliases: []string{"n"},
+			Usage:   "go to the next track",
 
 			Action: nextSubCmd,
 		},
 		{
-			Name:  "prev",
-			Usage: "skip to the previous track",
+			Name:    "prev",
+			Aliases: []string{"p"},
+			Usage:   "go to the previous track",
 
 			Action: prevSubCmd,
 		},
