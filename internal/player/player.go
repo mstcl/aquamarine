@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/blang/mpv"
+	"github.com/mstcl/mpv"
 )
 
 const socketPath = "/tmp/aquamarine.sock"
@@ -48,44 +48,17 @@ func isMPVProcessRunning() bool {
 
 var errMPVNotRunning = errors.New("mpv process not running, are you playing anything?")
 
-// Monitor runs in a loop to track metadata for the aquamarine mpv process.
-func Monitor() error {
-	if !isMPVProcessRunning() {
-		return errMPVNotRunning
+func newMPVClient() (*Player, error) {
+	ipcc, err := mpv.NewIPCClient(socketPath)
+	if err != nil {
+		return nil, err
 	}
 
-	p := newMPVClient()
-
-	for {
-		if !isMPVProcessRunning() {
-			Logger.Warn("mpv isn't around longer -- goodbye cruel world")
-
-			return nil
-		}
-
-		Logger.Debug("mpv is alive and kicking")
-
-		title, _ := p.Client.GetProperty("media-title")
-		artist, _ := p.Client.GetProperty("metadata/by-key/artist")
-		album, _ := p.Client.GetProperty("metadata/by-key/album")
-		position, _ := p.Client.PercentPosition()
-
-		fmt.Println(title)
-		fmt.Println(artist)
-		fmt.Println(album)
-		fmt.Println(position)
-
-		time.Sleep(5000 * time.Millisecond)
-	}
-}
-
-func newMPVClient() *Player {
-	ipcc := mpv.NewIPCClient(socketPath)
 	client := mpv.NewClient(ipcc)
 
 	return &Player{
 		Client: client,
-	}
+	}, nil
 }
 
 func startMPVServer() error {
@@ -132,7 +105,10 @@ func Queue(urls []string) error {
 	// Need this delay for socket to get created if it doesn't exist
 	time.Sleep(500 * time.Millisecond)
 
-	p := newMPVClient()
+	p, err := newMPVClient()
+	if err != nil {
+		return err
+	}
 
 	if err := p.SubmitSongsToMPV(urls); err != nil {
 		return err

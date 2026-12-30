@@ -134,6 +134,8 @@ func Start() error {
 		},
 	}
 
+	cmd.Commands = append(cmd.Commands, playbackCmds()...)
+
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
 		return err
 	}
