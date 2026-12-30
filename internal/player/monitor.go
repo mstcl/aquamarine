@@ -23,34 +23,65 @@ const (
 	propPath
 )
 
-// maxScrobbleThreshold caps the half-duration threshold, in seconds.
-const maxScrobbleThreshold = 240.0
+// Scrobble thresholds and listen-time accounting rules
+// ty Feishin :)
+const (
+	// scrobblePercentage is the fraction of the track after which it is
+	// scrobbled.
+	scrobblePercentage = 0.75
+
+	// maxScrobbleThreshold caps the threshold, in seconds: a scrobble fires
+	// once either the percentage or this much listen time is reached.
+	maxScrobbleThreshold = 240.0
+
+	// maxListenDelta is the largest time-pos delta credited as listen time.
+	// Larger jumps are seeks and grant nothing; paused mpv emits no
+	// time-pos events so pauses freeze accumulation naturally.
+	maxListenDelta = 5.0
+
+	// restartBeginSec and restartPrevMinSec detect restarts: a jump back
+	// into the first restartBeginSec seconds after having played past
+	// restartPrevMinSec resets accumulated listen time.
+	restartBeginSec   = 5.0
+	restartPrevMinSec = 10.0
+
+	// nowPlayingDelay debounces now-playing notifications.
+	nowPlayingDelay = 2 * time.Second
+)
 
 // TrackState is the in-memory state of the track mpv is currently playing.
 type TrackState struct {
 	SongID    string
 	Duration  float64
 	Elapsed   float64
+	Listened  float64
 	Paused    bool
 	Scrobbled bool
+
+	// lastPos and hasPos track the previous playback position so listen
+	// time can be accumulated from consecutive deltas.
+	lastPos float64
+	hasPos  bool
 }
 
 // scrobbler holds playback state and submits scrobbles to Subsonic.
 type scrobbler struct {
-	mu     sync.Mutex
-	client *subsonic.Client
-	state  TrackState
+	mu      sync.Mutex
+	client  *subsonic.Client
+	state   TrackState
+	npTimer *time.Timer
 }
 
-// threshold returns the elapsed seconds after which the current track
-// should be scrobbled. Tracks of unknown duration are scrobbled after
+// threshold returns the listen time in seconds after which the current
+// track should be scrobbled: scrobblePercentage of its duration, capped at
+// maxScrobbleThreshold. Tracks of unknown duration are scrobbled after
 // maxScrobbleThreshold.
-func (s *scrobbler) threshold() (float64, bool) {
+func (s *scrobbler) threshold() float64 {
 	if s.state.Duration <= 0 {
-		return maxScrobbleThreshold, true
+		return maxScrobbleThreshold
 	}
 
-	return min(s.state.Duration/2, maxScrobbleThreshold), true
+	return min(s.state.Duration*scrobblePercentage, maxScrobbleThreshold)
 }
 
 // scrobble submits the current track if the scrobble threshold has been
@@ -63,8 +94,7 @@ func (s *scrobbler) scrobble() {
 		return
 	}
 
-	threshold, ok := s.threshold()
-	if !ok || s.state.Elapsed < threshold {
+	if s.state.Listened < s.threshold() {
 		return
 	}
 
@@ -74,17 +104,32 @@ func (s *scrobbler) scrobble() {
 		Logger.Info(
 			"scrobbled track",
 			slog.String("id", s.state.SongID),
-			slog.Float64("elapsed", s.state.Elapsed),
+			slog.Float64("listened", s.state.Listened),
 		)
 	}
 
 	s.state.Scrobbled = true
 }
 
-// setElapsed updates the playback position and scrobbles once the
-// threshold is crossed.
+// setElapsed updates the playback position, accumulating listen time from
+// consecutive deltas (to prevent seeks and pauses), and scrobbles once
+// the threshold is crossed.
 func (s *scrobbler) setElapsed(seconds float64) {
 	s.mu.Lock()
+	if s.state.hasPos {
+		delta := seconds - s.state.lastPos
+
+		switch {
+		case s.state.lastPos >= restartPrevMinSec && seconds < restartBeginSec:
+			// Restarted the track from near the beginning.
+			s.state.Listened = 0
+		case delta > 0 && delta <= maxListenDelta:
+			s.state.Listened += delta
+		}
+	}
+
+	s.state.lastPos = seconds
+	s.state.hasPos = true
 	s.state.Elapsed = seconds
 	s.mu.Unlock()
 
@@ -109,8 +154,9 @@ func (s *scrobbler) setPaused(paused bool) {
 
 // setNowPlaying sends a "now playing" notification for the current track so
 // scrobble services can display what is currently playing.
+// NOTE: The caller must hold s.mu.
 func (s *scrobbler) setNowPlaying() {
-	if s.state.SongID == "" || s.state.Scrobbled {
+	if s.state.SongID == "" {
 		return
 	}
 
@@ -119,6 +165,21 @@ func (s *scrobbler) setNowPlaying() {
 	} else {
 		Logger.Info("now playing", slog.String("id", s.state.SongID))
 	}
+}
+
+// scheduleNowPlaying sends a now-playing notification after a debounce
+// delay, cancelling any pending one, preventing rapid track changes.
+func (s *scrobbler) scheduleNowPlaying() {
+	if s.npTimer != nil {
+		s.npTimer.Stop()
+	}
+
+	s.npTimer = time.AfterFunc(nowPlayingDelay, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+
+		s.setNowPlaying()
+	})
 }
 
 // setPath maps the stream url mpv is playing back to a song id, resetting
@@ -140,13 +201,18 @@ func (s *scrobbler) setPath(streamURL string) {
 
 	Logger.Debug("now following track", slog.String("id", id))
 
-	s.setNowPlaying()
+	s.scheduleNowPlaying()
 }
 
 // reset clears the state, e.g. when playback stops or the queue drains.
 func (s *scrobbler) reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if s.npTimer != nil {
+		s.npTimer.Stop()
+		s.npTimer = nil
+	}
 
 	s.state = TrackState{}
 }
@@ -255,9 +321,7 @@ func syncInitialState(s *scrobbler, c *mpv.Client) {
 	}
 
 	if position, err := c.Position(); err == nil {
-		s.mu.Lock()
-		s.state.Elapsed = position
-		s.mu.Unlock()
+		s.setElapsed(position)
 	}
 }
 
